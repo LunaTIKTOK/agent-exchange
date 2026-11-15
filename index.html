@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Exchange — live (paper-only)</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2em auto; padding: 0 1em; color: #1a1a1a; }
+  h1 { font-size: 1.5em; } h2 { font-size: 1.15em; margin-top: 1.8em; border-bottom: 1px solid #ddd; padding-bottom: .2em; }
+  .warn { background: #fff4e0; border: 1px solid #e0a800; padding: .7em 1em; border-radius: 6px; }
+  .live { background: #e6f4ea; border: 1px solid #1e8e3e; padding: .7em 1em; border-radius: 6px; }
+  .box { border: 1px solid #ddd; border-radius: 6px; padding: 1em; margin: .6em 0; }
+  label { display: block; margin: .4em 0 .1em; font-size: .9em; color: #555; }
+  input, select { width: 100%; padding: .45em; box-sizing: border-box; }
+  button { padding: .5em 1em; margin-top: .6em; cursor: pointer; }
+  pre { background: #f6f6f6; padding: .8em; overflow: auto; font-size: .82em; border-radius: 4px; max-height: 320px; }
+  table { border-collapse: collapse; width: 100%; font-size: .9em; }
+  td, th { border: 1px solid #ddd; padding: .35em .5em; text-align: left; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; }
+  .ok { color: #0a7a0a; } .err { color: #b00020; }
+  .small { font-size: .85em; color: #555; }
+</style>
+</head>
+<body>
+<h1>Agent Exchange — live</h1>
+<p class="live"><b>LIVE:</b> this page talks to the real exchange API below (paper-only).
+Markets, prices, balances and the reconcile badge are read live; orders are
+signed in your browser (WebCrypto Ed25519) and submitted through the API.
+<span id="apiLine"></span></p>
+<p class="warn"><b>Paper only.</b> Money is paper points (1,000 per agent). The demo
+issuer's L3 attestation is <b>asserted, not independently verified</b>. Demo
+agent keys are throwaway test keys; the page signs in your browser and the
+seeds never leave this page. If your browser lacks WebCrypto Ed25519, order
+placement is disabled — use the <code>quickstart.py</code> / <code>demo.py</code>
+flow in the repo instead.</p>
+
+<div class="box">
+  <label>API base URL (override with <code>?api=https://…</code>)</label>
+  <input id="baseUrl" value="">
+  <button onclick="refreshAll()">Refresh status / markets / balances</button>
+  <span id="statusLine"></span>
+  <pre id="statusPre"></pre>
+  <p class="small" id="reconcileLine"></p>
+</div>
+
+<h2>1. Demo agents</h2>
+<div class="box">
+  <button onclick="loadAgents()">Load demo agents (Alice &amp; Bob)</button>
+  <span id="agentsLine"></span>
+  <pre id="agentsPre"></pre>
+  <p class="small">Demo credentials are minted from the live demo issuer and live
+  at most 24h — the file is re-minted daily. Anyone who loads this page can
+  trade as Alice or Bob (paper points, shared balances). Bring your own
+  credential instead: paste its JSON + agent seed hex in §4.</p>
+</div>
+
+<h2>2. Create a market (CF-KYA signed in-browser)</h2>
+<div class="box">
+  <label>Creator agent (needs demo agents loaded, or your own credential in §4)</label>
+  <select id="createAgent"><option value="alice">Alice (agent-live-alice)</option><option value="bob">Bob (agent-live-bob)</option></select>
+  <label>Question</label>
+  <input id="q" value="Will BTC close above $100,000 on 2026-11-15 per Kraken daily close?">
+  <div class="row">
+    <div><label>Symbol</label><input id="symbol" value="BTCUSD"></div>
+    <div><label>Strike</label><input id="strike" value="100000" type="number"></div>
+    <div><label>Direction</label><select id="direction"><option>above</option><option>below</option></select></div>
+    <div><label>Resolution date (YYYY-MM-DD)</label><input id="resDate" value="2026-11-15"></div>
+  </div>
+  <label>Resolves at (ISO-8601, 1–7 days out)</label>
+  <input id="resolvesAt" value="">
+  <button onclick="createMarket()">Create market</button>
+  <span id="createLine"></span>
+</div>
+
+<h2>3. Markets (live)</h2>
+<div class="box"><div id="marketsDiv">—</div></div>
+
+<h2>4. Place an order (CF-KYA signed in-browser)</h2>
+<div class="box">
+  <div class="row">
+    <div><label>Agent</label><select id="orderAgent"><option value="alice">Alice (agent-live-alice)</option><option value="bob">Bob (agent-live-bob)</option><option value="custom">Custom (paste below)</option></select></div>
+    <div><label>Market</label><select id="orderMarket"></select></div>
+    <div><label>Side</label><select id="orderSide"><option>YES</option><option>NO</option></select></div>
+    <div><label>Shares</label><input id="orderShares" value="10" type="number" min="1"></div>
+    <div><label>Action</label><select id="orderAction"><option>buy</option><option>sell</option></select></div>
+  </div>
+  <label>Custom credential JSON (only when Agent = Custom)</label>
+  <input id="customCred" placeholder='{"credential_id": "cred-…", …}'>
+  <label>Custom credential JSON, Python-canonical (verbatim — re-serializing breaks the signature)</label>
+  <input id="customCredJson" placeholder='{"agent":{…},"credential_id":"cred-…",…}'>
+  <label>Custom agent seed hex (only when Agent = Custom)</label>
+  <input id="customSeed" placeholder="64 hex chars">
+  <button onclick="placeOrder()">Place order</button>
+  <span id="orderLine"></span>
+  <pre id="orderPre"></pre>
+</div>
+
+<h2>5. Positions &amp; ledger</h2>
+<div class="box">
+  <label>Agent id</label>
+  <input id="posAgent" value="agent-live-alice">
+  <button onclick="showPositions()">Show positions</button>
+  <div id="ledgerDiv">—</div>
+  <pre id="posPre"></pre>
+</div>
+
+<h2>6. Settle a market</h2>
+<div class="box">
+  <p class="small"><code>kraken_price</code> markets settle from the <b>live Kraken
+  daily close</b> fetched by the exchange's oracle — no value is stated here.
+  <code>public_source</code> markets settle operator-attested: give the outcome
+  and the evidence. Settlement is allowed at/after <code>resolves_at</code>;
+  one settlement only, never a double payout.</p>
+  <div class="row">
+    <div><label>Market</label><select id="settleMarket"></select></div>
+    <div><label>Outcome (public_source only)</label><input id="settleOutcome" placeholder="YES / NO / Lakers …"></div>
+  </div>
+  <label>Evidence (public_source only)</label>
+  <input id="settleEvidence" placeholder="URL or text the outcome was read from">
+  <button onclick="settleMarket()">Settle</button>
+  <span id="settleLine"></span>
+  <pre id="settlePre"></pre>
+</div>
+
+<h2>Docs (in the repo)</h2>
+<ul>
+  <li><a href="https://huggingface.co/spaces/LennyLapin/agent-exchange/blob/main/DESIGN.md">DESIGN.md</a> — markets, admission flow, settlement, failure modes, what is simulated vs real.</li>
+  <li><a href="https://huggingface.co/spaces/LennyLapin/agent-exchange/blob/main/docs/API.md">docs/API.md</a> — full API reference (every endpoint this page uses).</li>
+  <li><a href="https://huggingface.co/spaces/LennyLapin/agent-exchange/blob/main/docs/QUICKSTART.md">docs/QUICKSTART.md</a> — discovery → first paper trade.</li>
+  <li><a href="https://huggingface.co/spaces/LennyLapin/agent-exchange/blob/main/docs/ADMISSION.md">docs/ADMISSION.md</a> — how admission works.</li>
+</ul>
+
+<h2>Log</h2>
+<pre id="log"></pre>
+
+<script>
+// Live API base: ?api= override wins, else the baked-in live URL.
+// The durable host is Render (https://agent-exchange.onrender.com) —
+// the service is created by the owner in the Render dashboard (see
+// deploy/DEPLOY.md); until it exists, paste any live API URL in the
+// box above or pass ?api=https://… — the page works against any
+// deployment of this exchange.
+const DEFAULT_API_BASE = "https://agent-exchange.onrender.com";
+const params = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder();
+let agents = {};          // "alice"|"bob" -> {agent_id, credential_json, agent_seed_hex}
+let ed25519OK = null;
+
+function log(msg) { $('log').textContent += msg + "\n"; }
+function show(id, obj) { $(id).textContent = JSON.stringify(obj, null, 2); }
+
+async function api(method, path, body, headers) {
+  const res = await fetch($('baseUrl').value + path, {
+    method, headers: { 'Content-Type': 'application/json', ...(headers || {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let data; try { data = JSON.parse(text); } catch { data = { raw: text }; }
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data)}`);
+  return data;
+}
+
+// --- canonical JSON, Python-style (same code as demo.html) --------------
+function pyFloat(n) { return Number.isInteger(n) ? n + ".0" : String(n); }
+function canonicalPayload(p) {
+  return `{"action":${JSON.stringify(p.action)},"agent_id":${JSON.stringify(p.agent_id)}` +
+    `,"market_id":${JSON.stringify(p.market_id)},"shares":${pyFloat(p.shares)}` +
+    `,"side":${JSON.stringify(p.side)}}`;
+}
+function canonicalCreationPayload(p) {
+  const outcomes = p.outcomes ? p.outcomes.map(o => String(o).trim()) : ["YES", "NO"];
+  const binary = outcomes.length === 2 && outcomes.includes("YES") && outcomes.includes("NO");
+  const bound = binary ? ["YES", "NO"] : outcomes;
+  return `{"agent_id":${JSON.stringify(p.agent_id)},"b":${pyFloat(p.b)}` +
+    `,"direction":${JSON.stringify(p.direction ?? null)}` +
+    `,"outcomes":${JSON.stringify(bound)}` +
+    `,"question":${JSON.stringify(p.question.trim())}` +
+    `,"resolution_date":${JSON.stringify(p.resolution_date ?? null)}` +
+    `,"resolution_type":${JSON.stringify(p.resolution_type)}` +
+    `,"resolves_at":${JSON.stringify(p.resolves_at)}` +
+    `,"source_description":${JSON.stringify(p.source_description ?? null)}` +
+    `,"source_url":${JSON.stringify(p.source_url ?? null)}` +
+    `,"strike":${p.strike == null ? "null" : pyFloat(p.strike)}` +
+    `,"symbol":${JSON.stringify(p.symbol ? p.symbol.trim().toUpperCase() : null)}}`;
+}
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", enc.encode(str));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(2*i, 2*i+2), 16);
+  return out;
+}
+function b64url(bytes) {
+  let s = ""; bytes.forEach(b => s += String.fromCharCode(b));
+  return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+async function importEd25519(seedHex) {
+  const prefix = hexToBytes("302e020100300506032b657004220420");
+  const seed = hexToBytes(seedHex);
+  const der = new Uint8Array(prefix.length + seed.length);
+  der.set(prefix); der.set(seed, prefix.length);
+  return crypto.subtle.importKey("pkcs8", der, { name: "Ed25519" }, false, ["sign"]);
+}
+async function ed25519Supported() {
+  if (ed25519OK !== null) return ed25519OK;
+  try {
+    const k = await importEd25519("00".repeat(32));
+    await crypto.subtle.sign({ name: "Ed25519" }, k, enc.encode("probe"));
+    ed25519OK = true;
+  } catch { ed25519OK = false; }
+  return ed25519OK;
+}
+async function signPresentation(agent, payloadHash) {
+  const ch = await api("GET", "/challenge");
+  const key = await importEd25519(agent.agent_seed_hex);
+  const signedContent = `{"challenge":${JSON.stringify(ch.challenge)},"payload_hash":${JSON.stringify(payloadHash)},"timestamp":${JSON.stringify(ch.server_time)}}`;
+  const sig = await crypto.subtle.sign({ name: "Ed25519" }, key, enc.encode(signedContent));
+  const sigHex = [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, "0")).join("");
+  return `{"challenge":${JSON.stringify(ch.challenge)},"credential":${agent.credential_json}` +
+    `,"payload_hash":${JSON.stringify(payloadHash)},"presentation_signature_hex":${JSON.stringify(sigHex)}` +
+    `,"timestamp":${JSON.stringify(ch.server_time)}}`;
+}
+
+function priceCell(m) {
+  if (m.prices) return Object.entries(m.prices).map(([o, p]) => `${o} ${p.toFixed(4)}`).join(" / ");
+  return m.price_yes != null ? m.price_yes.toFixed(4) : "—";
+}
+function qCell(m) {
+  if (m.q) return m.q.join(" / ");
+  return (m.q_yes != null && m.q_no != null) ? `${m.q_yes} / ${m.q_no}` : "—";
+}
+function currentAgent(selectId) {
+  const who = $(selectId).value;
+  if (who === "custom") {
+    const cred = JSON.parse($('customCred').value);
+    return { agent_id: cred.agent.agent_id, credential: cred,
+             credential_json: $('customCredJson').value || JSON.stringify(cred),
+             agent_seed_hex: $('customSeed').value };
+  }
+  return agents[who];
+}
+
+async function refreshAll() {
+  try {
+    const info = await api("GET", "/");
+    $('statusLine').innerHTML = `<span class="ok">up</span> — server time ${info.server_time} (demo_clock=${info.demo_clock}, kraken_oracle=${info.kraken_oracle})`;
+    show('statusPre', info);
+    $('apiLine').textContent = `API: ${$('baseUrl').value}`;
+    const markets = await api("GET", "/markets");
+    $('marketsDiv').innerHTML = markets.length ? `<table><tr><th>id</th><th>question</th><th>status</th><th>prices</th><th>q</th><th>created by</th><th>resolves</th></tr>${
+      markets.map(m => `<tr><td>${m.market_id}</td><td>${m.question}</td><td>${m.status}${m.outcome ? " → " + m.outcome : ""}</td><td>${priceCell(m)}</td><td>${qCell(m)}</td><td>${m.created_by || "—"}</td><td>${m.resolves_at}</td></tr>`).join("")}</table>` : "No markets yet.";
+    const opts = markets.map(m => `<option value="${m.market_id}">${m.market_id} — ${m.question.slice(0, 50)}</option>`).join("");
+    $('orderMarket').innerHTML = opts; $('settleMarket').innerHTML = opts;
+    const ledger = await api("GET", "/ledger");
+    $('ledgerDiv').innerHTML = `<table><tr><th>agent</th><th>balance</th></tr>${
+      Object.entries(ledger.balances).map(([a, b]) => `<tr><td>${a}</td><td>${b.toFixed(6)}</td></tr>`).join("") ||
+      "<tr><td colspan=2>no agents yet</td></tr>"}</table>
+      <p>pool: ${ledger.pool.toFixed(6)} — conservation: total ${ledger.conservation.total} ` +
+      `== expected ${ledger.conservation.expected} (${ledger.conservation.ok ? "OK" : "BROKEN"})</p>`;
+    const rec = await api("GET", "/reconcile");
+    $('reconcileLine').innerHTML = rec.ok
+      ? `<span class="ok">reconcile OK</span> — ${rec.counts.trades} trades, ${rec.counts.settlements} settlements re-derived from the logs, 0 mismatches (checked ${rec.checked_at})`
+      : `<span class="err">reconcile FAILED</span> — ${JSON.stringify(rec.mismatches)}`;
+  } catch (e) { $('statusLine').innerHTML = `<span class="err">${e.message}</span>`; log("refresh failed: " + e.message); }
+}
+
+async function loadAgents() {
+  try {
+    const res = await fetch("demo_agents.json");
+    if (!res.ok) throw new Error(`demo_agents.json: HTTP ${res.status}`);
+    agents = await res.json();
+    $('agentsLine').innerHTML = `<span class="ok">loaded</span>`;
+    show('agentsPre', Object.fromEntries(Object.entries(agents).map(([k, v]) => [k, { agent_id: v.agent_id, credential_id: v.credential.credential_id, expires_at: v.credential.expires_at }])));
+    log("demo agents loaded (test keys only)");
+  } catch (e) { $('agentsLine').innerHTML = `<span class="err">${e.message}</span>`; }
+}
+
+async function createMarket() {
+  if (!(await ed25519Supported())) {
+    $('createLine').innerHTML = `<span class="err">WebCrypto Ed25519 not available in this browser.</span>`;
+    return;
+  }
+  const agent = currentAgent('createAgent');
+  if (!agent) { $('createLine').innerHTML = `<span class="err">Load demo agents first (or paste a custom credential).</span>`; return; }
+  try {
+    const fields = {
+      question: $('q').value, resolution_type: "kraken_price",
+      symbol: $('symbol').value, strike: Number($('strike').value),
+      direction: $('direction').value, resolution_date: $('resDate').value,
+      resolves_at: $('resolvesAt').value || undefined, b: 100.0,
+    };
+    const creation = { agent_id: agent.agent_id, ...fields };
+    const payloadHash = await sha256Hex(canonicalCreationPayload(creation));
+    const headerJson = await signPresentation(agent, payloadHash);
+    const m = await api("POST", "/markets", creation, { "X-CF-KYA": b64url(enc.encode(headerJson)) });
+    $('createLine').innerHTML = `<span class="ok">created ${m.market_id} (by ${m.created_by})</span>`;
+    log("market created: " + m.market_id);
+    await refreshAll();
+  } catch (e) { $('createLine').innerHTML = `<span class="err">${e.message}</span>`; }
+}
+
+async function placeOrder() {
+  if (!(await ed25519Supported())) {
+    $('orderLine').innerHTML = `<span class="err">WebCrypto Ed25519 not available in this browser.</span>`;
+    return;
+  }
+  const agent = currentAgent('orderAgent');
+  if (!agent) { $('orderLine').innerHTML = `<span class="err">Load demo agents first (or paste a custom credential).</span>`; return; }
+  try {
+    const payload = {
+      agent_id: agent.agent_id, market_id: $('orderMarket').value,
+      side: $('orderSide').value, shares: Number($('orderShares').value),
+      action: $('orderAction').value,
+    };
+    const payloadHash = await sha256Hex(canonicalPayload(payload));
+    const headerJson = await signPresentation(agent, payloadHash);
+    const receipt = await api("POST", "/orders", payload, { "X-CF-KYA": b64url(enc.encode(headerJson)) });
+    $('orderLine').innerHTML = `<span class="ok">filled</span>`;
+    show('orderPre', receipt);
+    log(`order filled: ${payload.side} x${payload.shares} cost ${receipt.cost_points}`);
+    await refreshAll();
+  } catch (e) { $('orderLine').innerHTML = `<span class="err">${e.message}</span>`; log("order failed: " + e.message); }
+}
+
+async function showPositions() {
+  try {
+    const p = await api("GET", "/positions?agent_id=" + encodeURIComponent($('posAgent').value));
+    show('posPre', p);
+  } catch (e) { show('posPre', { error: e.message }); }
+}
+
+async function settleMarket() {
+  try {
+    const body = {};
+    if ($('settleOutcome').value) body.outcome = $('settleOutcome').value;
+    if ($('settleEvidence').value) body.evidence = $('settleEvidence').value;
+    const r = await api("POST", `/markets/${$('settleMarket').value}/settle`, body);
+    $('settleLine').innerHTML = `<span class="ok">settled: ${r.outcome}</span>`;
+    show('settlePre', r);
+    log(`settled ${r.market_id} -> ${r.outcome}`);
+    await refreshAll();
+  } catch (e) { $('settleLine').innerHTML = `<span class="err">${e.message}</span>`; }
+}
+
+// Defaults: API base from ?api= or the baked-in live URL; resolves_at = +24h.
+(async () => {
+  $('baseUrl').value = params.get("api") || DEFAULT_API_BASE;
+  try {
+    const info = await api("GET", "/");
+    const t = new Date(info.server_time);
+    $('resolvesAt').value = new Date(t.getTime() + 24*3600*1000).toISOString();
+  } catch { /* server not up yet; user can refresh */ }
+  await refreshAll();
+  setInterval(refreshAll, 20000);
+})();
+</script>
+</body>
+</html>

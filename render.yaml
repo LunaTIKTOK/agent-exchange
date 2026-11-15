@@ -1,0 +1,46 @@
+# Render Blueprint — agent-exchange (free tier, $0).
+#
+# Deploy: push this repo to GitHub (LunaTIKTOK/agent-exchange), then in
+# the Render dashboard: New > Web Service > connect the repo > Render
+# detects this render.yaml > choose the Free plan > set the two secret
+# env vars below in the dashboard (never in this file, never in chat).
+# The owner must do the dashboard step — an agent cannot create a
+# Render account or service.
+#
+# Free-tier facts (checked 2026-11-07, vendor docs; same as the
+# philosophy-tools service): 750 instance-hours/month, 512 MB RAM,
+# 0.1 CPU, no card required. The service SLEEPS after 15 min idle and
+# takes ~30-60s to wake on the next request — the first call after a
+# sleep is slow, later calls are normal. One free service fits inside
+# the monthly quota if it is the only service on the account.
+#
+# Ephemeral disk: data/ (markets.json, ledger.json, trades.jsonl,
+# settlements.jsonl, challenges.json) lives in the container's
+# filesystem. It survives sleep/wake on the same instance but is
+# WIPED on redeploy — after a redeploy the exchange restarts EMPTY
+# (no markets, no balances). The append-only logs are the audit trail;
+# copy them out before a redeploy if the history matters. The revocation
+# refresher re-signs a fresh list at every boot, so admission recovers
+# on its own; the seeded demo-issuer pubkey is stable across redeploys
+# because it derives from AGENT_EXCHANGE_DEMO_ISSUER_SEED.
+#
+# Health check is GET / (200 JSON, service info).
+services:
+  - type: web
+    name: agent-exchange
+    plan: free
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      # Secrets: sync: false means "set this in the dashboard".
+      # The values below are NEVER written here.
+      # - AGENT_EXCHANGE_DEMO_ISSUER_SEED: 64-hex-char seed of the
+      #   persistent demo issuer (deploy/gen_issuer.py). Pins the
+      #   issuer pubkey and starts the revocation refresher.
+      # - AGENT_EXCHANGE_OPERATOR_KEY: secret for market creation via
+      #   the X-Operator-Key header (deploy/seed_markets.py uses it).
+      - key: AGENT_EXCHANGE_DEMO_ISSUER_SEED
+        sync: false
+      - key: AGENT_EXCHANGE_OPERATOR_KEY
+        sync: false

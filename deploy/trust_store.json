@@ -1,0 +1,6 @@
+{
+  "trusted_issuers": {
+    "demo-issuer.exchange.local": "1e93576dc5b9469f5e92bef038ad4f6a0dfd55f94d11a8b66f7c8e45a74d17c0"
+  },
+  "revocation_lists": {}
+}

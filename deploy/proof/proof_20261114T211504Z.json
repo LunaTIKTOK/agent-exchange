@@ -1,0 +1,82 @@
+{
+  "base_url": "http://127.0.0.1:8471",
+  "steps": [
+    {
+      "step": "discover",
+      "name": "agent-exchange",
+      "version": "0.1.0",
+      "paper_only": true,
+      "demo_clock": false,
+      "kraken_oracle": true,
+      "operator_key_configured": true,
+      "server_time": "2026-11-14T21:15:03.625832+00:00",
+      "markets": 0
+    },
+    {
+      "step": "server_time",
+      "server_time": "2026-11-14T21:15:03.625832+00:00"
+    },
+    {
+      "step": "admission_mint",
+      "alice": "agent-proof-alice",
+      "alice_credential": "cred-agent-proof-alice-d5ad753d",
+      "bob": "agent-proof-bob",
+      "bob_credential": "cred-agent-proof-bob-e6c01299",
+      "issuer": "demo-issuer.exchange.local"
+    },
+    {
+      "step": "create_market_admitted",
+      "market_id": "mkt_def7c1b880b1",
+      "created_by": "agent-proof-alice",
+      "price_yes": 0.5
+    },
+    {
+      "step": "create_market_operator",
+      "market_id": "mkt_416d104627be",
+      "created_by": "operator"
+    },
+    {
+      "step": "trade_alice_buy_yes",
+      "trade_id": "trd_3c79974d70cc",
+      "cost_points": 5.124948,
+      "price_yes_after": 0.52497918747894,
+      "balance_after": 994.875052
+    },
+    {
+      "step": "replay_defence",
+      "result": "rejected as expected",
+      "status": 401,
+      "reason": "KYA_CHALLENGE_REUSED"
+    },
+    {
+      "step": "trade_bob_buy_no",
+      "trade_id": "trd_872c3ca5a41b",
+      "cost_points": 9.950042,
+      "price_yes_after": 0.47751517520819986,
+      "balance_after": 990.049958
+    },
+    {
+      "step": "reconcile_before_settle",
+      "ok": true,
+      "counts": {
+        "trades": 3,
+        "settlements": 0,
+        "markets": 2,
+        "agents": 2
+      },
+      "mismatches": []
+    },
+    {
+      "step": "ledger_before_settle",
+      "conservation": {
+        "ok": true,
+        "total": 2000.0,
+        "expected": 2000.0,
+        "pool": 15.601216,
+        "agents": 2
+      }
+    }
+  ],
+  "ok": true,
+  "finished_at": "2026-11-14T21:15:04.110749+00:00"
+}
