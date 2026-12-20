@@ -14,4 +14,4 @@ Earlier paper-only prototype for checking agent credentials before accepting sim
 
 Run the local synthetic walkthrough with `python3 demo.py` on Python 3.12. See the [design](DESIGN.md) and [API reference](docs/API.md). No hosted service or production readiness is claimed here.
 
-[Previous README and deployment notes](../../commits/main/README.md)
+[Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
