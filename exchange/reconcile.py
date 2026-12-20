@@ -39,10 +39,10 @@ well-formed log that disagrees with stored state is a *mismatch*,
 not an error: it is collected and reported, never raised, so one
 tampered line cannot hide the others.
 
-Replay order note: all trades are replayed first, then all
-settlements. That is equivalent to the live interleaving because a
-settlement touches only its own market's positions, and no trade for
-a market may occur after that market settles (checked above).
+Replay merges trades and settlements by timestamp, retaining receipt order
+within each source. A payout can fund an order in a different market. When
+that cross-market spending order is ambiguous at an equal timestamp, the
+report cannot certify it without a shared event sequence.
 """
 
 from __future__ import annotations
@@ -94,6 +94,37 @@ def _read_jsonl_or_raise(store: JsonStore, name: str) -> list[Any]:
         raise ReconciliationError(f"cannot read {name}: {exc}") from exc
 
 
+
+def _receipt_timeline(trades, settlements, mismatches):
+    events = []
+    trades_at = {}
+    for kind, records, field in (
+        ("trade", trades, "timestamp"),
+        ("settlement", settlements, "settled_at"),
+    ):
+        prior = None
+        for n, record in enumerate(records):
+            if not isinstance(record, dict):
+                mismatches.append(f"{kind} line {n}: not a JSON object")
+                continue
+            try:
+                at = parse_time(record[field])
+            except (KeyError, TypeError, ValueError):
+                mismatches.append(f"{kind} line {n}: missing or invalid {field}")
+                continue
+            if prior is not None and at < prior:
+                mismatches.append(f"{kind} line {n}: {field} regressed within its log")
+            prior = at
+            events.append((at, kind, n, record))
+            if kind == "trade":
+                key = (at, str(record.get("agent_id")))
+                trades_at.setdefault(key, set()).add(str(record.get("market_id")))
+    # Stable sort preserves append order within a log. For the same market,
+    # an equal-time trade must precede its settlement. A cross-market tie
+    # that matters to balances is checked using recomputed payouts below.
+    events.sort(key=lambda event: (event[0], event[1] != "trade"))
+    return events, trades_at
+
 def reconcile(data_dir: str) -> dict[str, Any]:
     """Re-derive money state from the logs and compare with stored state.
 
@@ -120,26 +151,24 @@ def reconcile(data_dir: str) -> dict[str, Any]:
     # records default to ["YES", "NO"]).
     q_state: dict[str, list[float]] = {}
 
-    # -- replay trades -------------------------------------------------
     seen_trade_ids: set[str] = set()
-    for n, trade in enumerate(trades):
-        if not isinstance(trade, dict):
-            mismatches.append(f"trade line {n}: not a JSON object")
-            continue
+    seen_settlements: set[str] = set()
+
+    def replay_trade(n, trade):
         tid = trade.get("trade_id", f"<line {n}>")
         missing = [f for f in _TRADE_FIELDS if f not in trade]
         if missing:
             mismatches.append(f"trade {tid}: missing fields {sorted(missing)}")
-            continue
+            return
         if tid in seen_trade_ids:
             mismatches.append(f"duplicate trade_id {tid}: receipt appears twice")
-            continue
+            return
         seen_trade_ids.add(tid)
         market_id = str(trade["market_id"])
         market = markets_state.get(market_id)
         if market is None:
             mismatches.append(f"trade {tid}: unknown market {market_id}")
-            continue
+            return
         outcomes = market_outcomes(market)
         is_binary = outcomes == BINARY_OUTCOMES
         # Price claims are conditional on the market shape: a binary
@@ -150,7 +179,7 @@ def reconcile(data_dir: str) -> dict[str, Any]:
         missing_price = [f for f in price_fields if f not in trade]
         if missing_price:
             mismatches.append(f"trade {tid}: missing fields {sorted(missing_price)}")
-            continue
+            return
         agent_id = str(trade["agent_id"])
         side = str(trade["side"])
         action = str(trade["action"])
@@ -167,16 +196,16 @@ def reconcile(data_dir: str) -> dict[str, Any]:
                 prices_after = {str(k): float(v) for k, v in prices_after.items()}
         except (TypeError, ValueError):
             mismatches.append(f"trade {tid}: non-numeric shares/cost/price/balance or bad timestamp")
-            continue
+            return
         if side not in outcomes:
             mismatches.append(f"trade {tid}: invalid side {side!r} for outcomes {outcomes}")
-            continue
+            return
         if action not in ("buy", "sell"):
             mismatches.append(f"trade {tid}: invalid action {action!r}")
-            continue
+            return
         if shares <= 0:
             mismatches.append(f"trade {tid}: shares must be > 0, got {shares}")
-            continue
+            return
         # No trade for a market after it settled. A RESOLVED market
         # with no settled_at is itself corrupt: the trade cannot be
         # proven to predate settlement, so it is a mismatch rather
@@ -189,16 +218,16 @@ def reconcile(data_dir: str) -> dict[str, Any]:
                     f"trade {tid} for market {market_id} with status {status} "
                     f"but no settled_at"
                 )
-                continue
+                return
             try:
                 if traded_at > parse_time(str(settled_at)):
                     mismatches.append(
                         f"trade {tid} for market {market_id} after settlement at {settled_at}"
                     )
-                    continue
+                    return
             except ValueError:
                 mismatches.append(f"market {market_id}: bad settled_at {settled_at!r}")
-                continue
+                return
         signed_shares = shares if action == "buy" else -shares
         # A sell must not drive the replayed position negative.
         if action == "sell" and replay.position(agent_id, market_id, side) < shares - _TOL:
@@ -206,7 +235,7 @@ def reconcile(data_dir: str) -> dict[str, Any]:
                 f"trade {tid}: sell of {shares} {side} exceeds replayed position "
                 f"{replay.position(agent_id, market_id, side)}"
             )
-            continue
+            return
         q = q_state.get(market_id, [0.0] * len(outcomes))
         b = float(market["b"])
         index = outcomes.index(side)
@@ -216,7 +245,7 @@ def reconcile(data_dir: str) -> dict[str, Any]:
                 f"trade {tid}: cost mismatch: cost_points {cost} != LMSR cost {expected_cost} "
                 f"from replayed q={q}"
             )
-            continue
+            return
         # Apply to the replay ledger, then check the receipt's own
         # price/balance claims against the replayed state.
         q_state[market_id] = apply_trade_multi(q, index, signed_shares)
@@ -255,30 +284,25 @@ def reconcile(data_dir: str) -> dict[str, Any]:
                 f"{replay.balance(agent_id)} for agent {agent_id}"
             )
 
-    # -- replay settlements --------------------------------------------
-    seen_settlements: set[str] = set()
-    for n, receipt in enumerate(settlements):
-        if not isinstance(receipt, dict):
-            mismatches.append(f"settlement line {n}: not a JSON object")
-            continue
+    def replay_settlement(at, n, receipt):
         market_id = str(receipt.get("market_id", f"<line {n}>"))
         missing = [f for f in _SETTLEMENT_FIELDS if f not in receipt]
         if missing:
             mismatches.append(f"settlement {market_id}: missing fields {sorted(missing)}")
-            continue
+            return
         if market_id in seen_settlements:
             mismatches.append(f"duplicate settlement receipt for market {market_id}")
-            continue
+            return
         seen_settlements.add(market_id)
         market = markets_state.get(market_id)
         if market is None:
             mismatches.append(f"settlement {market_id}: unknown market")
-            continue
+            return
         if market.get("status") != "RESOLVED":
             mismatches.append(
                 f"settlement {market_id}: market status is {market.get('status')}, not RESOLVED"
             )
-            continue
+            return
         # The receipt must agree with the market record.
         for field in ("outcome", "observed_value", "evidence", "settled_at"):
             if receipt.get(field) != market.get(field):
@@ -299,13 +323,13 @@ def reconcile(data_dir: str) -> dict[str, Any]:
             )
         except ValueError as exc:
             mismatches.append(f"settlement {market_id}: outcome cannot be re-derived: {exc}")
-            continue
+            return
         if derived != receipt.get("outcome"):
             mismatches.append(
                 f"settlement {market_id}: outcome mismatch: receipt {receipt.get('outcome')!r} "
                 f"!= derived {derived!r} from observed_value {receipt.get('observed_value')!r}"
             )
-            continue
+            return
         # Settling before resolves_at is impossible through the API.
         try:
             if parse_time(str(receipt["settled_at"])) < parse_time(str(market["resolves_at"])):
@@ -317,10 +341,18 @@ def reconcile(data_dir: str) -> dict[str, Any]:
             mismatches.append(f"settlement {market_id}: bad settled_at/resolves_at timestamp")
         # Payouts must match the replayed settlement exactly.
         expected_payouts = replay.settle_market(market_id, str(receipt["outcome"]))
+        for payout in expected_payouts:
+            if payout["payout_points"] > 0 and trades_at.get(
+                (at, payout["agent_id"]), set()
+            ) - {market_id}:
+                mismatches.append(
+                    f"settlement {market_id}: ambiguous same-timestamp "
+                    f"ordering with another market for {payout['agent_id']}"
+                )
         recorded = receipt.get("payouts")
         if not isinstance(recorded, list):
             mismatches.append(f"settlement {market_id}: payouts is not a list")
-            continue
+            return
         key = lambda p: (str(p.get("agent_id")), str(p.get("side")))
         got = sorted(
             (
@@ -339,7 +371,7 @@ def reconcile(data_dir: str) -> dict[str, Any]:
             )
         except (KeyError, TypeError, ValueError):
             mismatches.append(f"settlement {market_id}: malformed payout entries")
-            continue
+            return
         if len(rec) != len(got) or any(
             g[0] != r[0] or g[1] != r[1] or not _close(g[2], r[2]) or not _close(g[3], r[3])
             for g, r in zip(got, rec)
@@ -348,6 +380,13 @@ def reconcile(data_dir: str) -> dict[str, Any]:
                 f"settlement {market_id}: payout mismatch: receipt payouts {recorded} "
                 f"!= replayed payouts {expected_payouts}"
             )
+
+    events, trades_at = _receipt_timeline(trades, settlements, mismatches)
+    for at, kind, n, record in events:
+        if kind == "trade":
+            replay_trade(n, record)
+        else:
+            replay_settlement(at, n, record)
 
     # Every RESOLVED market must have exactly one settlement receipt.
     for market_id, market in markets_state.items():
