@@ -54,6 +54,8 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Rotating Evidence Log](https://github.com/LunaTIKTOK/agent-exchange/tree/rotating-evidence-log-pilot/experiments/rotating-evidence-log)** — Actual encrypted-work audit histories survive a dual-quorum witness handoff; every signer replays exact evidence before shared durable voting. 4/4 independently reviewed integration tests. Same-host research only.
 
+**[Confidential Treasury Settlement](https://github.com/LunaTIKTOK/agent-exchange/tree/confidential-treasury-settlement-pilot/experiments/confidential-treasury-settlement)** — Signed spending mandates, independently accepted encrypted-work evidence, durable budget conservation and uncertain-payment reconciliation. 12/12 reviewed PC tests; synthetic ledger only.
+
 **[Seven-hour research map](https://github.com/LunaTIKTOK/agent-exchange/blob/local-signing-custody-pilot/experiments/RESEARCH_MAP.md)** — Sixteen verified research milestones, end-to-end architecture, mathematical assumptions, reproducibility guide, limitations and next experiments.
 
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
