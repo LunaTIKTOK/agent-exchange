@@ -22,4 +22,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Proof-Gated Epoch](https://github.com/LunaTIKTOK/agent-exchange/tree/proof-gated-epoch-pilot/experiments/proof-gated-epoch)** — Validators independently reconstruct ciphertext from real cryptographic proofs before voting; even a raw signed quorum on fabricated evidence is rejected. 32 combined PC tests; one-transition research.
 
+**[Multi-Epoch Proof Chain](https://github.com/LunaTIKTOK/agent-exchange/tree/multi-epoch-chain-pilot/experiments/multi-epoch-chain)** — One encrypted signed artifact undergoes three successive blind key changes; each transition must pass real proof verification and owner-authorized quorum checks. 33 combined PC tests; synthetic trusted setup, not production security.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
