@@ -32,4 +32,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Sealed Provisioning](https://github.com/LunaTIKTOK/agent-exchange/tree/sealed-provisioning-pilot/experiments/sealed-provisioning)** — Six custody processes separate owner signing and initial key provisioning from the coordinating relay. All material travels in role-bound authenticated ciphertexts; 23 new tests, 100 combined PC tests. Synthetic process boundary only.
 
+**[Certified Provisioning](https://github.com/LunaTIKTOK/agent-exchange/tree/certified-provisioning-pilot/experiments/certified-provisioning)** — Ten child processes; four independent validators reconstruct blind transformation evidence and commit local vote locks before three signatures gate honest recipient opening. 38/38 PC tests; not malicious-recipient or production security.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
