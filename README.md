@@ -42,4 +42,8 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Generation-bound Release](https://github.com/LunaTIKTOK/agent-exchange/tree/generation-bound-release-pilot/experiments/generation-bound-release)** — Five stable generation custodians govern two full certified encrypted work episodes, each with ten independent work custodians and actual share gating. 20/20 PC tests; trusted local synthetic fixture.
 
+**[Portable Work Audit](https://github.com/LunaTIKTOK/agent-exchange/tree/portable-work-audit-pilot/experiments/portable-work-audit)** — Independently replay signed authorization and actual proof chains without decryption; 13/13 targeted tests and final 20/20 live regression (one intermittent prior transport failure documented).
+
+**[Exact Evidence Log](https://github.com/LunaTIKTOK/agent-exchange/tree/exact-evidence-log-pilot/experiments/exact-evidence-log)** — Commit exact evidence and anchor bytes, verify inclusion and append-only history against independently pinned heads; 12/12 tests, including 4,224 exhaustive mathematical cases.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
