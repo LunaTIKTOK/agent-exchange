@@ -48,4 +48,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Durable Witnessed Exact Evidence](https://github.com/LunaTIKTOK/agent-exchange/tree/durable-witnessed-exact-evidence-pilot/experiments/durable-witnessed-exact-evidence)** — Four durable witness stores independently replay exact evidence and append proofs; three votes certify a head, with conflict refusal across reopen. 3/3 reviewed integration tests; synthetic parent-held keys.
 
+**[Local Signing Custody](https://github.com/LunaTIKTOK/agent-exchange/tree/local-signing-custody-pilot/experiments/local-signing-custody)** — Five local processes retain distinct ephemeral signing keys; actual evidence replay, durable vote-lock reopen, certified append and fail-closed transport. 3/3 reviewed integration tests; no crash key recovery or remote independence.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
