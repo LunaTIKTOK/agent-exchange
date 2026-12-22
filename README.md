@@ -40,4 +40,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Generation Authorization](https://github.com/LunaTIKTOK/agent-exchange/tree/generation-authorization-pilot/experiments/generation-authorization)** — Two new public registrations and actual proof-of-possession signatures bind each authenticated generation to its prior quorum checkpoint. 15/15 PC tests including 32 generations; enrollment control plane, not secret recovery.
 
+**[Generation-bound Release](https://github.com/LunaTIKTOK/agent-exchange/tree/generation-bound-release-pilot/experiments/generation-bound-release)** — Five stable generation custodians govern two full certified encrypted work episodes, each with ten independent work custodians and actual share gating. 20/20 PC tests; trusted local synthetic fixture.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
