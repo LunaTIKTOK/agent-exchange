@@ -1,0 +1,56 @@
+{
+  "name": "@lunatiktok/agent-work-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local MCP stdio server for verifying agent-work evidence against an independent buyer anchor.",
+  "mcpName": "io.github.LunaTIKTOK/agent-work-mcp",
+  "license": "MIT",
+  "author": "Petit Lapin Trading Ltd",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LunaTIKTOK/agent-exchange.git",
+    "directory": "experiments"
+  },
+  "keywords": [
+    "mcp",
+    "stdio",
+    "agent-work",
+    "evidence-verification"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "agent-work-mcp": "agent-work-mcp/cli.mjs"
+  },
+  "files": [
+    "agent-work-mcp/cli.mjs",
+    "agent-work-mcp/server.mjs",
+    "agent-work-mcp/verifier.mjs",
+    "agent-work-mcp/smoke.test.mjs",
+    "exact-evidence-log/evidence-log.mjs",
+    "portable-work-audit/relay.mjs",
+    "durable-epoch-checkpoint/epoch.mjs",
+    "verified-recipient-shares/recipient.mjs",
+    "generation-authorization/generation.mjs",
+    "server.json",
+    "npm-shrinkwrap.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "@noble/curves": "2.5.2",
+    "@nolai/libpep-wasm": "0.15.1",
+    "jose": "6.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0"
+  },
+  "scripts": {
+    "test": "node --test agent-work-mcp/smoke.test.mjs",
+    "pack:verified": "node pack-verified.mjs"
+  }
+}
