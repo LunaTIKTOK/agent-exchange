@@ -30,4 +30,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Sealed Share Relay](https://github.com/LunaTIKTOK/agent-exchange/tree/sealed-share-relay-pilot/experiments/sealed-share-relay)** — Four custodians exchange encrypted shares and verified blind transformation proofs, while the coordinator receives no plaintext share or endpoint private key. 14 new tests, 77 combined PC tests; process separation is not hardened custody.
 
+**[Sealed Provisioning](https://github.com/LunaTIKTOK/agent-exchange/tree/sealed-provisioning-pilot/experiments/sealed-provisioning)** — Six custody processes separate owner signing and initial key provisioning from the coordinating relay. All material travels in role-bound authenticated ciphertexts; 23 new tests, 100 combined PC tests. Synthetic process boundary only.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
