@@ -28,4 +28,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Verified Epoch Chain](https://github.com/LunaTIKTOK/agent-exchange/tree/verified-epoch-chain-pilot/experiments/verified-epoch-chain)** — Integrates actual individual-factor and key-share verification with three durable quorum-certified rekeys. A valid public history does not excuse a substituted recipient share. 63 combined PC tests; synthetic research.
 
+**[Sealed Share Relay](https://github.com/LunaTIKTOK/agent-exchange/tree/sealed-share-relay-pilot/experiments/sealed-share-relay)** — Four custodians exchange encrypted shares and verified blind transformation proofs, while the coordinator receives no plaintext share or endpoint private key. 14 new tests, 77 combined PC tests; process separation is not hardened custody.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
