@@ -20,4 +20,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Durable Epoch Checkpoint](https://github.com/LunaTIKTOK/agent-exchange/tree/durable-epoch-checkpoint-pilot/experiments/durable-epoch-checkpoint)** — Owner-authorized quorum certificates and persistent vote/ancestry locks; 9 PC tests and 108 one-epoch assignments with no conflicts under the stated fault assumptions. Safety research, not full consensus.
 
+**[Proof-Gated Epoch](https://github.com/LunaTIKTOK/agent-exchange/tree/proof-gated-epoch-pilot/experiments/proof-gated-epoch)** — Validators independently reconstruct ciphertext from real cryptographic proofs before voting; even a raw signed quorum on fabricated evidence is rejected. 32 combined PC tests; one-transition research.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
