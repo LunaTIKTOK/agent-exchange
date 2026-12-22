@@ -14,4 +14,6 @@ Earlier paper-only prototype for checking agent credentials before accepting sim
 
 Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3.12. The optional `demo.py` also illustrates settlement and can request a public Kraken ticker. See the [design](DESIGN.md) and [API reference](docs/API.md). No hosted service or production readiness is claimed here.
 
+**[Sovereign Work Envelope](https://github.com/LunaTIKTOK/agent-exchange/tree/sovereign-work-envelope-pilot/experiments/sovereign-work-envelope)** — Owner-signed mandate, agent-signed work commitment, and authenticated encryption-suite migration with rollback and competing-successor checks. 28 local tests passed. Synthetic offline experiment; no live payment or distributed consensus.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
