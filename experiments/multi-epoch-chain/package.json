@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@nolai/libpep-wasm": "0.15.1"
+  }
+}
