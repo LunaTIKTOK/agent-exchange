@@ -36,4 +36,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Certified Key Release](https://github.com/LunaTIKTOK/agent-exchange/tree/certified-key-release-pilot/experiments/certified-key-release)** — Both proxy processes withhold target key shares until independently verifying the exact certified transition; recipient derives only after both verified shares. 52/52 PC tests, including transport-versus-rejection checks. Conditional synthetic protocol, not production assurance.
 
+**[Symbolic Key Lifecycle](https://github.com/LunaTIKTOK/agent-exchange/tree/symbolic-key-lifecycle-pilot/experiments/symbolic-key-lifecycle)** — Independent enumeration, BigInt dynamic programming and inclusion-exclusion cross-check generation-refresh policies over 128 epochs. 13/13 PC tests; symbolic mathematics, not a cryptographic recovery protocol.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
