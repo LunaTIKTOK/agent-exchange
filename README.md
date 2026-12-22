@@ -24,4 +24,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Multi-Epoch Proof Chain](https://github.com/LunaTIKTOK/agent-exchange/tree/multi-epoch-chain-pilot/experiments/multi-epoch-chain)** — One encrypted signed artifact undergoes three successive blind key changes; each transition must pass real proof verification and owner-authorized quorum checks. 33 combined PC tests; synthetic trusted setup, not production security.
 
+**[Verified Recipient Shares](https://github.com/LunaTIKTOK/agent-exchange/tree/verified-recipient-shares-pilot/experiments/verified-recipient-shares)** — Verifies the actual key-share scalar as well as the ciphertext transformation against the same individual factor commitments; source and recipient private deliveries remain separate. 29 new tests, 62 combined PC tests; synthetic trust model.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
