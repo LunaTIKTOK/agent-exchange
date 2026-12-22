@@ -18,4 +18,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Blind Work Transformation](https://github.com/LunaTIKTOK/agent-exchange/tree/blind-work-transform-pilot/experiments/blind-work-transform)** — Two separate proxy processes transform encrypted signed work; a third reconstructs the ciphertext from verifiable proofs. 15 passing PC tests using Rust/WASM n-PEP; synthetic research, not production security.
 
+**[Durable Epoch Checkpoint](https://github.com/LunaTIKTOK/agent-exchange/tree/durable-epoch-checkpoint-pilot/experiments/durable-epoch-checkpoint)** — Owner-authorized quorum certificates and persistent vote/ancestry locks; 9 PC tests and 108 one-epoch assignments with no conflicts under the stated fault assumptions. Safety research, not full consensus.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
