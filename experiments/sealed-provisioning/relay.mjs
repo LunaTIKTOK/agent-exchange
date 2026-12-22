@@ -1,0 +1,347 @@
+// SPDX-License-Identifier: MIT
+import * as pep from '@nolai/libpep-wasm';
+import {generateKeyPair,exportJWK,importJWK,CompactEncrypt,compactDecrypt} from 'jose';
+import {generateKeyPairSync,createPublicKey,randomBytes,createHash,sign,verify} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {normalize} from 'node:path';
+import {realpathSync} from 'node:fs';
+import {TextDecoder} from 'node:util';
+import {conformance,reconstruct,verifyActualShare} from '../verified-recipient-shares/recipient.mjs';
+
+const D='astra.sealed-provisioning.v1', R=['source','target','p0','p1'], E=R.slice(0,2), P=R.slice(2), ALL=['owner','setup',...R];
+const MAX=262144, LIMIT=12, TIME=30000;
+const path=realpathSync.native(fileURLToPath(import.meta.url));
+function sameFile(s){try{const norm=v=>{const p=normalize(realpathSync.native(v));return process.platform==='win32'?p.toLowerCase():p;};return norm(s)===norm(path);}catch{return false;}}
+const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+function utf8(b){check(b.length<=MAX);const s=decoder.decode(b);check(!s.startsWith('\uFEFF'));return s;}
+export const variants=Object.freeze(['valid','corrupt-jwe','wrong-key','wrong-role','wrong-context','altered-proof','duplicate','forged-owner','swapped-proof','wrong-share','replay','bad-pin','malformed-envelope','swapped-setup','corrupt-setup','forged-setup','malformed-enrollment','enrollment-replay','wrong-setup-factor','wrong-receipt','owner-replay','before-final']);
+function check(v){if(!v)throw Error('rejected');}
+function shape(o,keys){check(o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype);const expected=keys.split(' '),actual=Reflect.ownKeys(o);check(actual.length===expected.length&&expected.every(k=>Object.hasOwn(o,k)&&Object.prototype.propertyIsEnumerable.call(o,k)));return o;}
+function str(v,n=65536){check(typeof v==='string'&&v.length>0&&v.length<=n);return v;}
+function canon(v){
+ let count=0;
+ function encode(x,depth){
+  check(depth<=32&&++count<=16384);
+  if(Array.isArray(x)){check(x.length<=4096);return '['+Array.from(x,y=>encode(y,depth+1)).join(',')+']';}
+  if(x!==null&&typeof x==='object'){
+   check(Object.getPrototypeOf(x)===Object.prototype);const keys=Object.keys(x);check(keys.length<=256);
+   return '{'+keys.sort().map(k=>{check(k.isWellFormed());return JSON.stringify(k)+':'+encode(x[k],depth+1);}).join(',')+'}';
+  }
+  check(x===null||typeof x==='boolean'||(typeof x==='string'&&x.length<=MAX&&x.isWellFormed())||(Number.isSafeInteger(x)&&!Object.is(x,-0)));
+  return JSON.stringify(x);
+ }
+ const s=encode(v,0);check(Buffer.byteLength(s)<=MAX);return s;
+}
+function parse(s,n=MAX){str(s,n);check(Buffer.byteLength(s)<=n);const v=JSON.parse(s);check(canon(v)===s);return v;}
+function eq(a,b){check(canon(a)===canon(b));}
+const bytes=v=>Buffer.from(canon(v));
+const hash=v=>createHash('sha256').update(bytes(v)).digest('base64url');
+const rand=()=>randomBytes(32).toString('base64url');
+function b64(s,n){str(s,MAX);check(/^[A-Za-z0-9_-]+$/.test(s));const b=Buffer.from(s,'base64url');check(b.toString('base64url')===s&&(!n||b.length===n));return b;}
+function hex(s){check(typeof s==='string'&&s.length===64&&/^[a-f0-9]{64}$/.test(s));return s;}
+function nonidentity(s){hex(s);check(s!=='0'.repeat(64));return s;}
+function canonicalPoint(s){nonidentity(s);eq(pep.GroupElement.fromHex(s).toHex(),s);return s;}
+function ed(){const k=generateKeyPairSync('ed25519');return {secret:k.privateKey,pub:k.publicKey.export({type:'spki',format:'der'}).toString('base64url')};}
+function pub(s){const k=createPublicKey({key:b64(s,44),type:'spki',format:'der'});check(k.asymmetricKeyType==='ed25519'&&k.export({type:'spki',format:'der'}).toString('base64url')===s);return k;}
+function signed(k,kind,body){return {body,sig:sign(null,bytes([D,kind,body]),k.secret).toString('base64url')};}
+function opened(k,kind,s){shape(s,'body sig');check(verify(null,bytes([D,kind,s.body]),pub(k),b64(s.sig,64)));return s.body;}
+function jwk(k){shape(k,'crv kty x');check(k.kty==='OKP'&&k.crv==='X25519');const raw=b64(k.x,32);check(raw.some(v=>v!==0));return k;}
+function exportedPublic(k){
+ check(k&&typeof k==='object'&&Object.getPrototypeOf(k)===Object.prototype);
+ const allowed=new Set(['kty','crv','x','ext','key_ops']);check(Reflect.ownKeys(k).every(key=>allowed.has(key)));
+ if(Object.hasOwn(k,'ext'))check(k.ext===true);
+ if(Object.hasOwn(k,'key_ops'))eq(k.key_ops,[]);
+ return jwk({kty:k.kty,crv:k.crv,x:k.x});
+}
+function point(p,representation){
+ shape(p,'pin pointHex');const h=canonicalPoint(p.pointHex),v=parse(p.pin,4096);
+ check(representation==='string'||representation==='object');
+ if(representation==='string')check(v===h);
+ else{shape(v,'commitment');check(v.commitment===h);}
+ return p;
+}
+function identity(r,x){
+ check(R.includes(r));
+ if(E.includes(r)){shape(x,'ed x');jwk(x.x);}
+ else{
+  shape(x,'ed x blind source target representation');jwk(x.x);canonicalPoint(parse(x.blind,4096));
+  point(x.source,x.representation);point(x.target,x.representation);
+  check(new Set([parse(x.blind,4096),x.source.pointHex,x.target.pointHex]).size===3);
+ }
+ pub(x.ed);return x;
+}
+function base(b){shape(b,'domain owner setup work source target epoch challenge expires');pub(b.owner);pub(b.setup);check(b.owner!==b.setup);check(b.domain===D&&b.epoch===1&&Number.isSafeInteger(b.expires));for(const k of ['work','source','target','challenge'])b64(b[k],32);check(new Set([b.work,b.source,b.target,b.challenge]).size===4);check(b.expires>Date.now()&&b.expires<=Date.now()+180000);}
+function initial(x){shape(x,'ed x');pub(x.ed);jwk(x.x);return x;}
+function roster(b,ids){base(b);shape(ids,'source target p0 p1');for(const r of R)initial(ids[r]);check(new Set([b.owner,b.setup,...R.map(r=>ids[r].ed)]).size===6);check(new Set(R.map(r=>ids[r].x.x)).size===4);return ids;}
+function enrollment(b,ids,s){const a=opened(b.owner,'enrollment',s);eq(a,{base:b,roles:R,ids:roster(b,ids)});return a;}
+function manifest(m){shape(m,'base ids enrollment descriptor receipts');base(m.base);b64(m.enrollment,32);b64(m.descriptor,32);shape(m.receipts,'source target p0 p1');shape(m.ids,'source target p0 p1');for(const r of R){identity(r,m.ids[r]);b64(m.receipts[r],32);}check(new Set([m.base.owner,m.base.setup,...R.map(r=>m.ids[r].ed)]).size===6);check(new Set(R.map(r=>m.ids[r].x.x)).size===4);check(new Set(P.flatMap(r=>[parse(m.ids[r].blind,4096),...E.map(e=>m.ids[r][e].pointHex)])).size===6);return m;}
+function matchIds(m,ids){for(const r of R)eq({ed:m.ids[r].ed,x:m.ids[r].x},ids[r]);}
+function mapRoles(fn){return Object.fromEntries(R.map(r=>[r,fn(r)]));}
+function materialType(r){check(R.includes(r));return E.includes(r)?'blindedGlobal':'factor';}
+function provisionBinding(a,r){const b=a.base;return {domain:D,kind:'provision',owner:b.owner,setup:b.setup,enrollment:hash(a),work:b.work,epoch:b.epoch,source:b.source,target:b.target,challenge:b.challenge,expires:b.expires,role:r,recipient:a.ids[r].ed,key:a.ids[r].x,material:materialType(r)};}
+function descriptor(a,s){const d=opened(a.base.setup,'descriptor',s);shape(d,'enrollment pins');eq(d.enrollment,hash(a));shape(d.pins,'p0 p1');for(const r of P)canonicalPoint(parse(d.pins[r],4096));check(d.pins.p0!==d.pins.p1);return d;}
+function provisionEnvelope(a,r,s){const z=opened(a.base.setup,'provision',s);shape(z,'binding jwe');eq(z.binding,provisionBinding(a,r));inspectJwe(z.jwe,z.binding);return z;}
+function provisionReceipt(a,r,s,id,envelope){const z=opened(a.ids[r].ed,'provision-receipt',s);identity(r,id);eq({ed:id.ed,x:id.x},a.ids[r]);eq(z,{enrollment:hash(a),role:r,identity:id,material:materialType(r),envelope:hash(envelope),pin:P.includes(r)?id.blind:null});return z;}
+function finalCheck(b,ids,a,d,s){const m=manifest(opened(b.owner,'authorization',s));eq(m.base,b);eq(m.enrollment,hash(a));eq(m.descriptor,hash(d));matchIds(m,ids);const pins=descriptor(a,d).pins;for(const r of P)eq(m.ids[r].blind,pins[r]);return m;}
+function blind(h){return new pep.BlindingCommitment(pep.ScalarNonZero.fromHex(hex(h))).toJSON();}
+function binding(m,r,e){check(P.includes(r)&&E.includes(e));return {domain:D,manifest:hash(m),owner:m.base.owner,role:r,issuer:m.ids[r].ed,endpoint:e,recipient:m.ids[e].ed,context:m.base[e],epoch:m.base.epoch,key:m.ids[e].x,challenge:m.base.challenge};}
+function header(b){return {alg:'ECDH-ES',enc:'A256GCM',typ:b.kind==='provision'?'astra-provision+jwe':'astra-share+jwe',kid:hash(b)};}
+function inspectJwe(j,b){const a=str(j,8192).split('.');check(a.length===5&&a[1]==='');const raw=utf8(b64(a[0]));check(Buffer.byteLength(raw)<=2048);const h=JSON.parse(raw);shape(h,'alg enc typ kid epk');jwk(h.epk);check(h.epk.x!==b.key.x);eq(h,{...header(b),epk:h.epk});check(Buffer.from(JSON.stringify(h)).toString('base64url')===a[0]);b64(a[2],12);b64(a[3],64);b64(a[4],16);return h;}
+function envelope(m,s,r,e){check(P.includes(r)&&E.includes(e));const a=opened(m.ids[r].ed,'share',s);shape(a,'binding jwe proof');eq(a.binding,binding(m,r,e));str(a.proof,32768);inspectJwe(a.jwe,a.binding);return a;}
+function artifact(m,s){const a=opened(m.ids.source.ed,'artifact',s);shape(a,'manifest work cipher commitment signer session');eq(a.manifest,hash(m));eq(a.work,m.base.work);eq(a.signer,m.ids.source.ed);canonicalPoint(a.session);b64(a.commitment,32);str(a.cipher,65536);return a;}
+function step(m,c,r,s){const a=opened(m.ids[r].ed,'transform',s);shape(a,'manifest role input proof');eq(a.manifest,hash(m));eq(a.role,r);eq(a.input,hash(c));str(a.proof,98304);const p=m.ids[r];return str(reconstruct(c,a.proof,{source:p.source,recipient:p.target},p.representation),65536);}
+function chain(m,a,steps){check(Array.isArray(steps)&&steps.length<=2);return steps.reduce((c,s,i)=>step(m,c,P[i],s),artifact(m,a).cipher);}
+function scalar(seed,ctx){return pep.makeAttributeRekeyFactor(new pep.RekeyingSecret(new Uint8Array(Buffer.from(seed,'utf8'))),new pep.EncryptionContext(ctx)).scalar();}
+function session(h,values){return pep.makeAttributeSessionKey(pep.BlindedAttributeGlobalSecretKey.fromHex(h),values.map(v=>pep.AttributeSessionKeyShare.fromHex(v)));}
+function flip(s){return (s[0]==='A'?'B':'A')+s.slice(1);}
+function mutateJwe(j){const a=j.split('.');a[4]=flip(a[4]);return a.join('.');}
+
+function authority(role){
+ const signing=ed();let stage=0,b,ids,a,d,variant;
+ return async q=>{
+  if(stage===0){shape(q,'op');check(q.op==='register');stage=1;return {ed:signing.pub};}
+  if(role==='owner'){
+   if(stage===1){shape(q,'op setup');check(q.op==='base');pub(q.setup);b={domain:D,owner:signing.pub,setup:q.setup,epoch:1,work:rand(),source:rand(),target:rand(),challenge:rand(),expires:Date.now()+120000};base(b);stage=2;return b;}
+   if(stage===2){shape(q,'op base ids');check(q.op==='enroll');eq(q.base,b);ids=roster(b,q.ids);a={base:b,roles:R,ids};stage=3;return signed(signing,'enrollment',a);}
+   check(stage===3);shape(q,'op enrollment descriptor envelopes receipts');check(q.op==='finalize');base(b);eq(enrollment(b,ids,q.enrollment),a);
+   d=q.descriptor;const pins=descriptor(a,d).pins;shape(q.envelopes,'source target p0 p1');shape(q.receipts,'source target p0 p1');
+   const full=mapRoles(r=>{const env=q.envelopes[r],s=q.receipts[r];provisionEnvelope(a,r,env);const z=opened(ids[r].ed,'provision-receipt',s);provisionReceipt(a,r,s,z.identity,env);if(P.includes(r))eq(z.identity.blind,pins[r]);return z.identity;});
+   const digests=mapRoles(r=>hash(q.receipts[r]));check(new Set(Object.values(digests)).size===4);
+   const m=manifest({base:b,ids:full,enrollment:hash(a),descriptor:hash(d),receipts:digests});matchIds(m,ids);stage=4;return signed(signing,'authorization',m);
+  }
+  check(role==='setup');
+  if(stage===1){shape(q,'op base ids variant');check(q.op==='pin'&&variants.includes(q.variant));b=q.base;ids=roster(b,q.ids);eq(b.setup,signing.pub);variant=q.variant;stage=2;return {ok:true};}
+  if(stage===2){shape(q,'op enrollment');check(q.op==='seal');a=enrollment(b,ids,q.enrollment);stage=-1;
+   const material=materials(),pins={p0:blind(material.factors[0]),p1:blind(material.factors[1])};
+   d=signed(signing,'descriptor',{enrollment:hash(a),pins});descriptor(a,d);
+   const envelopes={};
+   for(const r of R){const binding=provisionBinding(a,r);let value=E.includes(r)?material.blinded:material.factors[P.indexOf(r)];
+    if(variant==='wrong-setup-factor'&&r==='p0')value=material.factors[1];
+    let jwe=await new CompactEncrypt(Buffer.from(nonidentity(value),'ascii')).setProtectedHeader(header(binding)).encrypt(await importJWK(binding.key,'ECDH-ES'));
+    if(variant==='corrupt-setup'&&r==='source')jwe=mutateJwe(jwe);
+    envelopes[r]=signed(signing,'provision',{binding,jwe});
+   }
+   stage=3;return {descriptor:d,envelopes};
+  }
+  check(stage===3);shape(q,'op authorization');check(q.op==='authorize');finalCheck(b,ids,a,d,q.authorization);stage=4;return {ok:true};
+ };
+}
+async function custodian(role){
+ if(role==='owner'||role==='setup')return authority(role);
+ const endpoint=E.includes(role), signing=ed(), sent=new Set(), shares=new Map();
+ const x=await generateKeyPair('ECDH-ES',{crv:'X25519'});
+ const registered=initial({ed:signing.pub,x:exportedPublic(await exportJWK(x.publicKey))});
+ let setup,id,m,seed,tr,keys,done=false,stage=0,a,d,receipt;
+ return async q=>{
+  check(!done);
+  if(stage===0){shape(q,'op');check(q.op==='register');stage=1;return registered;}
+  if(stage===1){shape(q,'op base ids variant');check(q.op==='pin'&&variants.includes(q.variant));roster(q.base,q.ids);eq(q.ids[role],registered);setup={base:q.base,ids:q.ids,variant:q.variant};stage=2;return {ok:true};}
+  if(stage===2){shape(q,'op enrollment descriptor envelope');check(q.op==='provision');a=enrollment(setup.base,setup.ids,q.enrollment);d=q.descriptor;const pins=descriptor(a,d).pins;
+   const z=provisionEnvelope(a,role,q.envelope),h=inspectJwe(z.jwe,z.binding);stage=-1;
+   const result=await compactDecrypt(z.jwe,x.privateKey,{keyManagementAlgorithms:['ECDH-ES'],contentEncryptionAlgorithms:['A256GCM']});eq(result.protectedHeader,h);
+   const raw=Buffer.from(result.plaintext);check(raw.length===64&&raw.every(c=>(c>=48&&c<=57)||(c>=97&&c<=102)));const value=nonidentity(raw.toString('ascii'));
+   if(endpoint){const key=pep.BlindedAttributeGlobalSecretKey.fromHex(value);eq(key.toHex(),value);setup.material=value;id=registered;}
+   else{
+    const factor=pep.BlindingFactor.fromHex(value);eq(factor.toHex(),value);const pin=blind(value);eq(pin,pins[role]);
+    seed=rand();tr=new pep.DistributedTranscryptor(rand(),seed,pep.BlindingFactor.fromHex(value));
+    const u=shape(conformance(seed,setup.base.source),'representation pin pointHex'),v=shape(conformance(seed,setup.base.target),'representation pin pointHex');eq(u.representation,v.representation);
+    id={...registered,blind:pin,representation:u.representation,source:{pin:u.pin,pointHex:u.pointHex},target:{pin:v.pin,pointHex:v.pointHex}};
+   }
+   identity(role,id);receipt=signed(signing,'provision-receipt',{enrollment:hash(a),role,identity:id,material:materialType(role),envelope:hash(q.envelope),pin:endpoint?null:id.blind});stage=3;return receipt;
+  }
+  if(stage===3){shape(q,'op authorization');check(q.op==='authorize');const candidate=finalCheck(setup.base,setup.ids,a,d,q.authorization);eq(candidate.ids[role],id);eq(candidate.receipts[role],hash(receipt));m=candidate;stage=4;return {ok:true};}
+  check(stage===4&&m);
+  base(m.base);
+  if(!endpoint&&q.op==='issue'){
+   shape(q,'op endpoint');const e=q.endpoint;check(E.includes(e)&&!sent.has(e));sent.add(e);
+   const ctx=new pep.EncryptionContext(m.base[e]);const [share,proof]=tr.attributeSessionKeyShareWithProof(ctx);
+   let value=share.toHex(),proofText=proof.toJSON(),b=binding(m,role,e),key=m.ids[e].x;
+   const mode=role==='p0'&&e==='source'?setup.variant:'valid';
+   if(mode==='wrong-share'){const [other]=tr.attributeSessionKeyShareWithProof(new pep.EncryptionContext(m.base.target));value=other.toHex();}
+   if(mode==='altered-proof')proofText=proofText+'!';
+   if(mode==='wrong-key')key=m.ids.target.x;
+   if(mode==='wrong-role')b={...b,role:'p1'};
+   if(mode==='wrong-context')b={...b,context:m.base.target};
+   let jwe=await new CompactEncrypt(Buffer.from(hex(value),'ascii')).setProtectedHeader(header(b)).encrypt(await importJWK(key,'ECDH-ES'));
+   if(mode==='corrupt-jwe')jwe=mutateJwe(jwe);
+   if(mode==='malformed-envelope')return signed(signing,'share',{'binding,jwe':b,proof:proofText});
+   return signed(signing,'share',{binding:b,jwe,proof:proofText});
+  }
+  if(endpoint&&q.op==='accept'){
+   shape(q,'op role envelope');const r=q.role;check(P.includes(r)&&!shares.has(r)&&!keys);
+   const a=envelope(m,q.envelope,r,role),h=inspectJwe(a.jwe,a.binding);
+   const result=await compactDecrypt(a.jwe,x.privateKey,{keyManagementAlgorithms:['ECDH-ES'],contentEncryptionAlgorithms:['A256GCM']});eq(result.protectedHeader,h);
+   const plaintext=Buffer.from(result.plaintext);check(plaintext.length===64&&plaintext.every(c=>(c>=48&&c<=57)||(c>=97&&c<=102)));
+   const v=hex(plaintext.toString('ascii')),p=m.ids[r];
+   verifyActualShare(v,a.proof,p.blind,p[role].pointHex);shares.set(r,v);
+   if(shares.size===2){const values=P.map(k=>shares.get(k));keys={active:session(setup.material,values),sessionPoint:role==='source'?canonicalPoint(session(setup.material,values).public[0].toHex()):null};shares.clear();}
+   return {ready:!!keys};
+  }
+  if(role==='source'&&q.op==='create'){
+   shape(q,'op');check(keys);done=true;
+   const inner={manifest:hash(m),work:m.base.work,salt:rand(),synthetic:rand()};
+   const payload=signed(signing,'inside',inner),commitment=hash([D,'salted',payload]);
+   const sessionPoint=keys.sessionPoint;
+   const cipher=pep.encryptLongAttribute(pep.LongAttribute.fromStringPadded(canon(payload)),keys.active.public).serialize();
+   return signed(signing,'artifact',{manifest:hash(m),work:m.base.work,cipher,commitment,signer:id.ed,session:sessionPoint});
+  }
+  if(!endpoint&&q.op==='transform'){
+   shape(q,'op artifact steps');check(sent.size===2&&Array.isArray(q.steps)&&q.steps.length===P.indexOf(role));done=true;
+   const input=chain(m,q.artifact,q.steps);
+   const proof=pep.VerifiableRekey2Batch.newProof(input.split('|').map(v=>pep.ElGamal.fromBase64(v)),scalar(seed,m.base.source),scalar(seed,m.base.target)).toJSON();
+   return signed(signing,'transform',{manifest:hash(m),role,input:hash(input),proof});
+  }
+  if(role==='target'&&q.op==='receive'){
+   shape(q,'op artifact steps');check(keys&&Array.isArray(q.steps)&&q.steps.length===2);done=true;
+   const a=artifact(m,q.artifact),final=chain(m,q.artifact,q.steps);
+   const raw=pep.decryptLongAttribute(pep.LongEncryptedAttribute.deserialize(final),keys.active.secret).toStringPadded();
+   const payload=parse(raw,8192);
+   const inner=opened(m.ids.source.ed,'inside',payload);shape(inner,'manifest work salt synthetic');eq(inner.manifest,hash(m));eq(inner.work,m.base.work);b64(inner.salt,32);b64(inner.synthetic,32);eq(hash([D,'salted',payload]),a.commitment);
+   base(m.base);
+   return signed(signing,'receipt',{manifest:hash(m),work:m.base.work,owner:m.base.owner,recipient:id.ed,challenge:m.base.challenge,artifactDigest:hash(q.artifact),commitment:a.commitment,cipherDigest:hash(final),verified:true});
+  }
+  throw Error('rejected');
+ };
+}
+
+function lines(stream,onLine,fail){
+ let buf=Buffer.alloc(0),n=0,stopped=false;
+ function reject(){if(stopped)return;stopped=true;fail();}
+ stream.on('data',chunk=>{
+  if(stopped)return;
+  try{
+   let start=0,i;
+   while((i=chunk.indexOf(10,start))>=0){
+    check(++n<=LIMIT&&buf.length+i-start<MAX);
+    const frame=Buffer.concat([buf,chunk.subarray(start,i)]);buf=Buffer.alloc(0);start=i+1;
+    check(frame.length>0);onLine(parse(utf8(frame)));if(stopped)return;
+   }
+   check(buf.length+chunk.length-start<MAX);buf=Buffer.concat([buf,chunk.subarray(start)]);
+  }catch{reject();}
+ });
+ stream.on('error',reject);stream.on('end',()=>{if(buf.length)reject();});
+}
+function line(v){const s=canon(v)+'\n';check(Buffer.byteLength(s)<=MAX);return s;}
+async function child(role){
+ const handle=await custodian(role);let busy=false,failed=false;
+ process.stdout.on('error',()=>process.exit(1));
+ const fail=()=>{if(failed)return;failed=true;process.exitCode=1;process.stdin.destroy();process.stdout.write(line({error:'rejected'}),()=>process.exit(1));};
+ lines(process.stdin,q=>{check(!busy);busy=true;handle(q).then(v=>{if(!failed){busy=false;process.stdout.write(line({result:v}));}}).catch(fail);},fail);
+ process.stdin.on('end',()=>{if(busy)fail();});
+}
+function launch(role){
+ const env={};for(const k of ['SystemRoot','WINDIR','TEMP','TMP'])if(process.env[k])env[k]=process.env[k];
+ const cp=spawn(process.execPath,[path,'--custodian',role],{shell:false,windowsHide:true,stdio:['pipe','pipe','ignore'],env});
+ let pending,closed=false,closing=false,failed=false,count=0;
+ const exited=new Promise(ok=>cp.once('close',(code,signal)=>{closed=true;if(!closing||pending||code!==0||signal!==null)fail();ok();}));
+ function fail(){
+  if(failed)return;failed=true;
+  if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(Error('custodian rejected'));}
+  if(!closed){try{cp.kill();}catch{}}
+ }
+ cp.on('error',fail);cp.stdin.on('error',fail);
+ lines(cp.stdout,v=>{
+  check(!failed&&!closing&&pending);shape(v,'result');const p=pending;
+  const result=validateResult(role,p.op,v.result);
+  pending=null;clearTimeout(p.timer);p.resolve(result);
+ },fail);
+ return {
+  ask(q){
+   check(!failed&&!closed&&!closing&&!pending&&++count<=LIMIT);const data=line(q);
+   return new Promise((resolve,reject)=>{pending={resolve,reject,op:q.op,timer:setTimeout(fail,TIME)};try{cp.stdin.write(data);}catch{fail();}});
+  },
+  async close(){
+   closing=true;if(pending)fail();
+   if(!closed){
+    const t=setTimeout(fail,2000);let deadline;
+    try{if(!failed)cp.stdin.end();await Promise.race([exited,new Promise(ok=>{deadline=setTimeout(()=>{fail();ok();},5000);})]);}
+    finally{clearTimeout(t);clearTimeout(deadline);}
+   }
+   return closed&&!failed;
+  }
+ };
+}
+function validateResult(role,op,v){
+ if(op==='register'){if(R.includes(role))return initial(v);shape(v,'ed');pub(v.ed);return v;}
+ if(op==='base'&&role==='owner'){base(v);return v;}
+ if(op==='pin'||op==='authorize'){eq(v,{ok:true});return v;}
+ if(op==='seal'&&role==='setup'){
+  shape(v,'descriptor envelopes');shape(v.descriptor,'body sig');b64(v.descriptor.sig,64);shape(v.descriptor.body,'enrollment pins');shape(v.descriptor.body.pins,'p0 p1');shape(v.envelopes,'source target p0 p1');
+  for(const r of R){const s=shape(v.envelopes[r],'body sig');b64(s.sig,64);shape(s.body,'binding jwe');str(s.body.jwe,8192);}
+  return v;
+ }
+ if(op==='enroll'&&role==='owner'){shape(v,'body sig');b64(v.sig,64);shape(v.body,'base roles ids');return v;}
+ if(op==='finalize'&&role==='owner'){shape(v,'body sig');b64(v.sig,64);manifest(v.body);return v;}
+ if(op==='provision'&&R.includes(role)){shape(v,'body sig');b64(v.sig,64);shape(v.body,'enrollment role identity material envelope pin');identity(role,v.body.identity);return v;}
+ if(op==='accept'){check(E.includes(role));shape(v,'ready');check(typeof v.ready==='boolean');return v;}
+ shape(v,'body sig');b64(v.sig,64);
+ if(op==='issue'&&P.includes(role))shape(v.body,'binding jwe proof');
+ else if(op==='create'&&role==='source')shape(v.body,'manifest work cipher commitment signer session');
+ else if(op==='transform'&&P.includes(role))shape(v.body,'manifest role input proof');
+ else if(op==='receive'&&role==='target')shape(v.body,'manifest work owner recipient challenge artifactDigest commitment cipherDigest verified');
+ else throw Error('rejected');
+ return v;
+}
+function materials(){
+ const g=pep.makeDistributedAttributeGlobalKeys(2);check(Array.isArray(g)&&g.length===3);
+ const [,blinded,factors]=g;
+ check(blinded instanceof pep.BlindedAttributeGlobalSecretKey&&Array.isArray(factors)&&factors.length===2&&factors.every(f=>f instanceof pep.BlindingFactor));
+ const values=factors.map(f=>hex(f.toHex()));check(values[0]!==values[1]);
+ return {blinded:hex(blinded.toHex()),factors:values};
+}
+export async function run(variant='valid'){
+ check(variants.includes(variant));
+ const workers={};let phase='setup',success=false;
+ try{
+  for(const r of ALL)workers[r]=launch(r);
+  const ask=(r,q)=>workers[r].ask(q);
+  const registrations=Object.fromEntries(await Promise.all(ALL.map(async r=>[r,await ask(r,{op:'register'})])));
+  const owner={pub:registrations.owner.ed},b=await ask('owner',{op:'base',setup:registrations.setup.ed});eq(b.owner,owner.pub);eq(b.setup,registrations.setup.ed);
+  const ids=roster(b,mapRoles(r=>registrations[r]));
+  for(const r of ['setup',...R])eq(await ask(r,{op:'pin',base:b,ids,variant}),{ok:true});
+  phase='enrollment';const enrollCommand={op:'enroll',base:b,ids};const enrolled=await ask('owner',enrollCommand);const a0=enrollment(b,ids,enrolled);
+  const sealCommand={op:'seal',enrollment:enrolled};
+  if(variant==='malformed-enrollment')sealCommand.enrollment={...enrolled,body:{...enrolled.body,roles:[...R].reverse()}};
+  const sealed=await ask('setup',sealCommand);
+  if(variant==='enrollment-replay'){phase='enrollment-replay';await ask('setup',sealCommand);}
+  phase='provision';const {descriptor:d,envelopes}=sealed;descriptor(a0,d);
+  if(variant==='swapped-setup')[envelopes.source,envelopes.target]=[envelopes.target,envelopes.source];
+  if(variant==='forged-setup')envelopes.source.sig=flip(envelopes.source.sig);
+  const receipts={};
+  for(const r of R){const s=await ask(r,{op:'provision',enrollment:enrolled,descriptor:d,envelope:envelopes[r]});provisionReceipt(a0,r,s,s.body.identity,envelopes[r]);receipts[r]=s;}
+  if(variant==='before-final'){phase='before-final';await ask('p0',{op:'issue',endpoint:'source'});}
+  phase='finalization';
+  if(variant==='wrong-receipt')receipts.p0=receipts.p1;
+  if(variant==='bad-pin'){phase='pin';receipts.p0.body.identity.source.pin=receipts.p0.body.identity.target.pin;}
+  const finalize={op:'finalize',enrollment:enrolled,descriptor:d,envelopes,receipts};
+  let authorization=await ask('owner',finalize);const m=finalCheck(b,ids,a0,d,authorization);
+  for(const r of R){eq(m.receipts[r],hash(receipts[r]));eq(m.ids[r],receipts[r].body.identity);}
+  if(variant==='owner-replay'){phase='owner-replay';await ask('owner',finalize);}
+  phase='authorization';if(variant==='forged-owner')authorization={...authorization,sig:flip(authorization.sig)};
+  for(const r of ['setup',...R])eq(await ask(r,{op:'authorize',authorization}),{ok:true});
+  if(variant==='replay'){phase='replay';await ask('target',{op:'authorize',authorization});}
+  for(const e of E)for(const r of P){
+   phase='issue';const s=await ask(r,{op:'issue',endpoint:e});
+   phase='delivery';envelope(m,s,r,e);
+   const q={op:'accept',role:r,envelope:s};eq(await ask(e,q),{ready:r==='p1'});
+   if(variant==='duplicate'&&e==='source'&&r==='p0'){phase='duplicate';await ask(e,q);}
+  }
+  phase='artifact';const a=await ask('source',{op:'create'});let c=artifact(m,a).cipher;const steps=[];
+  for(const r of P){phase='transform';const s=await ask(r,{op:'transform',artifact:a,steps});c=step(m,c,r,s);steps.push(s);}
+  phase='receive';if(variant==='swapped-proof')steps.reverse();
+  const receipt=await ask('target',{op:'receive',artifact:a,steps});
+  base(m.base);
+  const expected={manifest:hash(m),work:b.work,owner:owner.pub,recipient:m.ids.target.ed,challenge:b.challenge,artifactDigest:hash(a),commitment:a.body.commitment,cipherDigest:hash(c),verified:true};
+  eq(opened(m.ids.target.ed,'receipt',receipt),expected);
+  success=true;return {receipt,recipient:m.ids.target.ed};
+ }catch{throw Error('relay rejected at '+phase);}finally{
+  const status=await Promise.allSettled(Object.values(workers).map(w=>w.close()));
+  if(success)check(status.every(s=>s.status==='fulfilled'&&s.value===true));
+ }
+}
+if(process.argv[1]&&sameFile(process.argv[1])){
+ const args=process.argv.slice(2);
+ try{if(args.length===2&&args[0]==='--custodian'&&ALL.includes(args[1]))await child(args[1]);else{check(args.length===0);process.stdout.write(line(await run()));}}
+ catch{process.stderr.write('Relay rejected.\n');process.exitCode=1;}
+}
