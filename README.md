@@ -26,4 +26,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Verified Recipient Shares](https://github.com/LunaTIKTOK/agent-exchange/tree/verified-recipient-shares-pilot/experiments/verified-recipient-shares)** — Verifies the actual key-share scalar as well as the ciphertext transformation against the same individual factor commitments; source and recipient private deliveries remain separate. 29 new tests, 62 combined PC tests; synthetic trust model.
 
+**[Verified Epoch Chain](https://github.com/LunaTIKTOK/agent-exchange/tree/verified-epoch-chain-pilot/experiments/verified-epoch-chain)** — Integrates actual individual-factor and key-share verification with three durable quorum-certified rekeys. A valid public history does not excuse a substituted recipient share. 63 combined PC tests; synthetic research.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
