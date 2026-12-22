@@ -56,6 +56,8 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Confidential Treasury Settlement](https://github.com/LunaTIKTOK/agent-exchange/tree/confidential-treasury-settlement-pilot/experiments/confidential-treasury-settlement)** — Signed spending mandates, independently accepted encrypted-work evidence, durable budget conservation and uncertain-payment reconciliation. 12/12 reviewed PC tests; synthetic ledger only.
 
+**[Agent Work MCP](https://github.com/LunaTIKTOK/agent-exchange/tree/agent-work-mcp-pilot/experiments/agent-work-mcp)** — A runnable buyer-side MCP tool using the official SDK to verify encrypted-work evidence against an independently supplied anchor. Real local client/server integration passed twice, including a clean locked dependency install; no authority or payment authorization.
+
 **[Seven-hour research map](https://github.com/LunaTIKTOK/agent-exchange/blob/local-signing-custody-pilot/experiments/RESEARCH_MAP.md)** — Sixteen verified research milestones, end-to-end architecture, mathematical assumptions, reproducibility guide, limitations and next experiments.
 
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
