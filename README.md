@@ -38,4 +38,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Symbolic Key Lifecycle](https://github.com/LunaTIKTOK/agent-exchange/tree/symbolic-key-lifecycle-pilot/experiments/symbolic-key-lifecycle)** — Independent enumeration, BigInt dynamic programming and inclusion-exclusion cross-check generation-refresh policies over 128 epochs. 13/13 PC tests; symbolic mathematics, not a cryptographic recovery protocol.
 
+**[Generation Authorization](https://github.com/LunaTIKTOK/agent-exchange/tree/generation-authorization-pilot/experiments/generation-authorization)** — Two new public registrations and actual proof-of-possession signatures bind each authenticated generation to its prior quorum checkpoint. 15/15 PC tests including 32 generations; enrollment control plane, not secret recovery.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
