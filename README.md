@@ -58,6 +58,8 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Agent Work MCP](https://github.com/LunaTIKTOK/agent-exchange/tree/agent-work-mcp-pilot/experiments/agent-work-mcp)** — A runnable buyer-side MCP tool using the official SDK to verify encrypted-work evidence against an independently supplied anchor. Real local client/server integration passed twice, including a clean locked dependency install; no authority or payment authorization.
 
+**[INAM Delivery Interoperability](https://github.com/LunaTIKTOK/agent-exchange/tree/inam-delivery-interop-pilot/experiments/inam-delivery-interop)** — Independently reproduces three published INAM signed-delivery vectors; separates byte evidence from explicit local acceptance criteria. 15/15 reviewed offline tests, no dependencies or payments.
+
 **[Seven-hour research map](https://github.com/LunaTIKTOK/agent-exchange/blob/local-signing-custody-pilot/experiments/RESEARCH_MAP.md)** — Sixteen verified research milestones, end-to-end architecture, mathematical assumptions, reproducibility guide, limitations and next experiments.
 
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
