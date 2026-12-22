@@ -16,4 +16,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Sovereign Work Envelope](https://github.com/LunaTIKTOK/agent-exchange/tree/sovereign-work-envelope-pilot/experiments/sovereign-work-envelope)** — Owner-signed mandate, agent-signed work commitment, and authenticated encryption-suite migration with rollback and competing-successor checks. 28 local tests passed. Synthetic offline experiment; no live payment or distributed consensus.
 
+**[Blind Work Transformation](https://github.com/LunaTIKTOK/agent-exchange/tree/blind-work-transform-pilot/experiments/blind-work-transform)** — Two separate proxy processes transform encrypted signed work; a third reconstructs the ciphertext from verifiable proofs. 15 passing PC tests using Rust/WASM n-PEP; synthetic research, not production security.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
