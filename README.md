@@ -62,6 +62,8 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Durable Work Continuation](https://github.com/LunaTIKTOK/agent-exchange/tree/durable-work-continuation-pilot/experiments/durable-work-continuation)** — Recover a verified synthetic MCP receipt across process restart without repeating verification; preserve attempt-specific evidence and reject late observations. 19/19 PC tests, including real official-client verification. Single trusted journal, no external exactly-once guarantee.
 
+**[ANP Work-Evidence Pilot](https://github.com/LunaTIKTOK/agent-exchange/tree/anp-work-evidence-pilot/experiments/anp-work-evidence-pilot)** — Separates attachment delivery from buyer-verified acceptance; restores independently signed results after a lost response and fences conflicting attempts. Original implementation failed three new regressions; revised 7/7 PC tests passed. Local synthetic experiment for [ANP issue #94](https://github.com/agent-network-protocol/AgentNetworkProtocol/issues/94), not SDK conformance or payment authorization.
+
 **[INAM Delivery Interoperability](https://github.com/LunaTIKTOK/agent-exchange/tree/inam-delivery-interop-pilot/experiments/inam-delivery-interop)** — Independently reproduces three published INAM signed-delivery vectors; separates byte evidence from explicit local acceptance criteria. 15/15 reviewed offline tests, no dependencies or payments.
 
 **[Seven-hour research map](https://github.com/LunaTIKTOK/agent-exchange/blob/local-signing-custody-pilot/experiments/RESEARCH_MAP.md)** — Sixteen verified research milestones, end-to-end architecture, mathematical assumptions, reproducibility guide, limitations and next experiments.
