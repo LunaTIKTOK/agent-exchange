@@ -68,6 +68,8 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[ANP origin binding](https://github.com/LunaTIKTOK/agent-exchange/blob/anp-origin-binding-pilot/experiments/anp-sdk-work-evidence-interop/ORIGIN_BINDING.md)** — Real SDK verifies sender endorsement of exact work-envelope and artifact digests plus independently pinned object URIs. 22 origin-binding checks and seven transport regressions pass; future-dated messages, substituted sender and URI tampering rejected. Offline evidence only, not retrieval, settlement or payment authorization.
 
+**[ANP atomic work acceptance](https://github.com/LunaTIKTOK/agent-exchange/blob/anp-atomic-receiver-pilot/experiments/anp-sdk-work-evidence-interop/ATOMIC_RECEIVER.md)** — Real SDK-origin verification and buyer acceptance persist in one local SQLite transaction. Independent process races enforce operation/task/nonce fences; process exits before commit and after commit exercise safe recovery. 50/50 combined offline tests. No live service, settlement, or distributed rollback protection.
+
 **[INAM Delivery Interoperability](https://github.com/LunaTIKTOK/agent-exchange/tree/inam-delivery-interop-pilot/experiments/inam-delivery-interop)** — Independently reproduces three published INAM signed-delivery vectors; separates byte evidence from explicit local acceptance criteria. 15/15 reviewed offline tests, no dependencies or payments.
 
 **[Seven-hour research map](https://github.com/LunaTIKTOK/agent-exchange/blob/local-signing-custody-pilot/experiments/RESEARCH_MAP.md)** — Sixteen verified research milestones, end-to-end architecture, mathematical assumptions, reproducibility guide, limitations and next experiments.
