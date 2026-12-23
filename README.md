@@ -74,4 +74,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Seven-hour research map](https://github.com/LunaTIKTOK/agent-exchange/blob/local-signing-custody-pilot/experiments/RESEARCH_MAP.md)** — Sixteen verified research milestones, end-to-end architecture, mathematical assumptions, reproducibility guide, limitations and next experiments.
 
+**[ServiceNow-targeted legacy MCP compatibility](https://github.com/LunaTIKTOK/agent-exchange/blob/servicenow-legacy-mcp-pilot/experiments/agent-work-mcp/LEGACY_HTTP.md)** — Official MCP SDK 2.6.0 negotiates the documented 2025-03-26 protocol and returns text-only encrypted-work verification. Valid, tampered and mismatched-pin evidence plus HTTP/schema negatives; 5/5 offline tests. No live ServiceNow instance or deployment.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
