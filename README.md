@@ -60,6 +60,8 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Agent Work MCP package](https://github.com/LunaTIKTOK/agent-exchange/blob/agent-work-package-pilot/experiments/README.md)** — One-command verified tarball build; locked dependencies, clean install, exact 14-file archive and real official-client test. [Final validation](https://github.com/LunaTIKTOK/agent-exchange/blob/agent-work-package-pilot/experiments/PACKAGING_VALIDATION.md). Local package candidate, not yet listed on npm or the MCP Registry.
 
+**[Durable Work Continuation](https://github.com/LunaTIKTOK/agent-exchange/tree/durable-work-continuation-pilot/experiments/durable-work-continuation)** — Recover a verified synthetic MCP receipt across process restart without repeating verification; preserve attempt-specific evidence and reject late observations. 19/19 PC tests, including real official-client verification. Single trusted journal, no external exactly-once guarantee.
+
 **[INAM Delivery Interoperability](https://github.com/LunaTIKTOK/agent-exchange/tree/inam-delivery-interop-pilot/experiments/inam-delivery-interop)** — Independently reproduces three published INAM signed-delivery vectors; separates byte evidence from explicit local acceptance criteria. 15/15 reviewed offline tests, no dependencies or payments.
 
 **[Seven-hour research map](https://github.com/LunaTIKTOK/agent-exchange/blob/local-signing-custody-pilot/experiments/RESEARCH_MAP.md)** — Sixteen verified research milestones, end-to-end architecture, mathematical assumptions, reproducibility guide, limitations and next experiments.
