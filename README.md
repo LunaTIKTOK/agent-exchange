@@ -76,4 +76,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[ServiceNow-targeted legacy MCP compatibility](https://github.com/LunaTIKTOK/agent-exchange/blob/servicenow-legacy-mcp-pilot/experiments/agent-work-mcp/LEGACY_HTTP.md)** — Official MCP SDK 2.6.0 negotiates the documented 2025-03-26 protocol and returns text-only encrypted-work verification. Valid, tampered and mismatched-pin evidence plus HTTP/schema negatives; 5/5 offline tests. No live ServiceNow instance or deployment.
 
+**[Human Cognitive Extension](https://github.com/LunaTIKTOK/agent-exchange/tree/cognitive-extension-pilot/experiments/cognitive-extension-pilot)** — Persistent goals, append-only human taste corrections, bounded observation proposals and independently judged outcomes using Agent Work verification. Expanded regression suite improved from 6/17 to 17/17 on PC. Offline prototype; no semantic-truth, authorization or payment claim.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
