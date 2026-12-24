@@ -78,4 +78,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Human Cognitive Extension](https://github.com/LunaTIKTOK/agent-exchange/tree/cognitive-extension-pilot/experiments/cognitive-extension-pilot)** — Persistent goals, append-only human taste corrections, bounded observation proposals and independently judged outcomes using Agent Work verification. Expanded regression suite improved from 6/17 to 17/17 on PC. Offline prototype; no semantic-truth, authorization or payment claim.
 
+**[Bound cognitive observations via ANP](https://github.com/LunaTIKTOK/agent-exchange/blob/cognitive-anp-bound-observation-pilot/experiments/anp-sdk-work-evidence-interop/BOUND_WORKER.md)** — Connects the cognitive kernel to independently signed exact observation and audit-bundle acceptance using the actual ANP SDK and buyer receiver. 8/8 reviewed offline PC tests passed; historical kernel decisions retain separate provenance. No distributed finality, authority or payment claim.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
