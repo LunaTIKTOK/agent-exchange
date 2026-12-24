@@ -80,4 +80,6 @@ Run the local-only paper walkthrough with `python3 -B quickstart.py` on Python 3
 
 **[Bound cognitive observations via ANP](https://github.com/LunaTIKTOK/agent-exchange/blob/cognitive-anp-bound-observation-pilot/experiments/anp-sdk-work-evidence-interop/BOUND_WORKER.md)** — Connects the cognitive kernel to independently signed exact observation and audit-bundle acceptance using the actual ANP SDK and buyer receiver. 8/8 reviewed offline PC tests passed; historical kernel decisions retain separate provenance. No distributed finality, authority or payment claim.
 
+**[Owner taste learning](https://github.com/LunaTIKTOK/agent-exchange/blob/cognitive-taste-learning-pilot/experiments/cognitive-extension-pilot/TASTE_LEARNING.md)** — Append-only pairwise owner preferences and corrections reorder a bounded actual cognitive-kernel shortlist without changing evidence acceptance or authority. Chronological synthetic evaluation; reviewed regression suite 14/16 before and 16/16 after correction. No measured human preference generalization or external adoption.
+
 [Previous README and deployment notes](https://github.com/LunaTIKTOK/agent-exchange/commits/main/README.md)
