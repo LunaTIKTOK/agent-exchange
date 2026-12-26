@@ -12,7 +12,7 @@ Node 24.24.0; built-in SQLite; existing verifier and audit fixture. The script c
 
 ## Invariant
 
-For a stable deployment, let (C) be the fixed lifetime cap and (r) the persisted consumed count. A reservation is an autocommitted conditional increment only when the deployment and generation match and (r < C). Owner rotation increments generation without changing (C) or (r). SQLite serializes the writes. Starting expensive verification follows a successful completed reservation; no refund follows malformed encoding, a callback exception, or interruption after commitment. Under cooperative-worker and trusted-storage assumptions, induction on committed transitions yields (0 \le r \le C) and verifier starts \(\le r\). An ambiguous failure is rejected, not treated as permission to retry the same logical work for free.
+For a stable deployment, let `C` be the fixed lifetime cap and `r` the persisted consumed count. A reservation is an autocommitted conditional increment only when the deployment and generation match and `r < C`. Owner rotation increments generation without changing `C` or `r`. SQLite serializes the writes. Starting expensive verification follows a successful completed reservation; no refund follows malformed encoding, a callback exception, or interruption after commitment. Under cooperative-worker and trusted-storage assumptions, induction on committed transitions yields `0 ≤ r ≤ C` and `verifier starts ≤ r`. An ambiguous failure is rejected, not treated as permission to retry the same logical work for free.
 
 ## Verified local run
 
