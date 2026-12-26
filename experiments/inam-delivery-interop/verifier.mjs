@@ -36,6 +36,25 @@ function fields(value, names) {
   for (const name of names) requireValue(string(value[name]).length > 0);
 }
 
+const settlementPatterns = {
+  paymentRef: null,
+  amount: /^[0-9]+(?:\.[0-9]+)?(?![\s\S])/,
+  currency: /^[A-Za-z0-9]{1,16}(?![\s\S])/,
+  method: /^[a-z0-9][a-z0-9._-]{0,31}(?![\s\S])/,
+  network: /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}(?![\s\S])/,
+  transaction: /^[A-Za-z0-9]{16,128}(?![\s\S])/,
+  authorizationCommitment: /^0x[0-9a-f]{64}(?![\s\S])/
+};
+
+function settlement(value) {
+  record(value, [], Object.keys(settlementPatterns));
+  for (const key of Object.keys(value)) {
+    const member = string(value[key]);
+    const pattern = settlementPatterns[key];
+    if (pattern !== null) requireValue(pattern.test(member));
+  }
+}
+
 // Private JCS subset for validated, string-only receipt trees.
 // Array.prototype.sort uses UTF-16 code unit order without a comparator.
 function canonical(value) {
@@ -79,7 +98,7 @@ function signatureValid(did, signature, message) {
 }
 
 function signedContent(receipt) {
-  record(receipt, ['receiptVersion', 'receiptId', 'jobId', 'agentA', 'agentB', 'task', 'result', 'verification', 'signatures'], ['status', 'dispute', 'visibility']);
+  record(receipt, ['receiptVersion', 'receiptId', 'jobId', 'agentA', 'agentB', 'task', 'result', 'verification', 'signatures'], ['settlement', 'status', 'dispute', 'visibility']);
   requireValue(receipt.receiptVersion === '1.0');
   requireValue(hashPattern.test(string(receipt.receiptId)) && string(receipt.jobId).length > 0);
   fields(receipt.agentA, ['id', 'role']);
@@ -88,6 +107,7 @@ function signedContent(receipt) {
   requireValue(receipt.agentA.id !== receipt.agentB.id);
   fields(receipt.task, ['capability', 'specHash', 'createdAt']);
   fields(receipt.result, ['outputHash', 'completedAt']);
+  if (own(receipt, 'settlement')) settlement(receipt.settlement);
   fields(receipt.verification, ['method', 'outcome']);
   requireValue(hashPattern.test(receipt.task.specHash) && hashPattern.test(receipt.result.outputHash));
   record(receipt.signatures, ['agentB'], ['agentA']);

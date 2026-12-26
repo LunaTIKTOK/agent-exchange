@@ -17,7 +17,7 @@ From that directory, run the following command with Node.js 22 or newer.
 node --test verifier.test.mjs
 ```
 
-No package installation, network access, server, wallet, account or private key is required. The implementation uses Node built-ins only. It never signs anything or initiates a payment.
+No package installation, network access, server, wallet, account or private key is required. The implementation uses Node built-ins only. The verifier never signs anything or initiates a payment. The additional regression tests generate ephemeral synthetic Ed25519 key pairs in memory only to exercise signatures.
 
 ## Published delivery cases
 
@@ -28,6 +28,8 @@ No package installation, network access, server, wallet, account or private key 
 | `SELLER-ONLY-DRAFT` | `decides-nothing` | `buyerSignature` |
 
 `verifyDelivery(receipt, observed)` returns the verdict, failed check names and individual check results. Malformed inputs return `invalid` with `malformedInput` and null checks. A broken seller signature, incorrect receipt ID or present but invalid buyer signature also yields `invalid`. Only an absent buyer signature receives the seller-only treatment after the seller and receipt ID checks pass.
+
+Optional signed settlement data is supported as a strictly bounded, string-only object. Known INAM 1.0 fields are paymentRef, amount, currency, method, network, transaction, and authorizationCommitment, all optional. Their values are shape-checked without normalization and retained in both the receipt-ID preimage and signed content. An empty settlement object differs from omission. Unknown fields, nulls, non-string values, malformed shapes, and bad signatures fail closed as invalid. The settlement object is a claim by the signers, not evidence of authorization, funds movement or chain finality; it does not affect the local acceptance predicate.
 
 Missing observations are invalid inputs to this verifier. An observed empty body is a real byte sequence and can instead produce a hash mismatch.
 
@@ -73,7 +75,7 @@ The caller must supply the criterion independently and associate it with the int
 
 ## Scope and limitations
 
-The private canonicalization function implements only the RFC 8785 subset needed by these validated receipt shapes. It sorts object keys by UTF-16 code units and uses ECMAScript JSON string escaping. Signed values are restricted to the fixture's nested objects and strings. Numeric signed values, arrays, additional fields, malformed Unicode and unsupported types are rejected. The observation's HTTP status is a bounded integer. Neither the HTTP status nor the URL authority contributes to the observed hashes. Changing either within the supported input grammar can leave both delivery and acceptance results unchanged. The example does not establish an endpoint identity or require a successful HTTP status.
+The private canonicalization function implements only the RFC 8785 subset needed by these validated receipt shapes. It sorts object keys by UTF-16 code units and uses ECMAScript JSON string escaping. Signed values are restricted to the fixture's nested objects and strings, including the optional settlement object described above. The settlement field shapes match the published INAM receipt schema at the pinned upstream revision and retain this example's existing 256 UTF-16 code-unit string limit. Numeric signed values, arrays, additional fields, malformed Unicode and unsupported types are rejected. The observation's HTTP status is a bounded integer. Neither the HTTP status nor the URL authority contributes to the observed hashes. Changing either within the supported input grammar can leave both delivery and acceptance results unchanged. The example does not establish an endpoint identity or require a successful HTTP status.
 
 The API expects ordinary parsed JSON records from the supplied fixture. It does not provide a general JSON parser, duplicate-key detector for arbitrary source documents, general JCS implementation or hostile JavaScript object isolation. The test reads the trusted fixture with a 128 KiB limit and fatal UTF-8 decoding. Use a duplicate-rejecting I-JSON ingestion layer before adapting this example to untrusted raw JSON. The response predicate accepts only the fixture's flat field order and spelling, excluding duplicate members and alternate encodings.
 
@@ -85,4 +87,4 @@ A matching receipt provides evidence relative to the observations supplied by th
 
 The synthetic input is INAM's `interop/delivery/vectors.json` at public commit `7d613cae0b509b84da2ca069605e94849e05e3ef`. Credit for the vectors and their documented delivery verdicts belongs to the upstream INAM contributors. Preserve the supplied upstream license and attribution with the unchanged fixture.
 
-This implementation was written independently from the supplied public delivery README and vector data. It makes no claim of general INAM or x402 conformance. The tests are reproducible locally using the command above.
+This implementation was written independently from the supplied public delivery README and vector data. It makes no claim of general INAM or x402 conformance. The tests are reproducible locally using the command above. Settlement field definitions were independently checked against [INAM Specification §4.1–4.2](https://docs.inamprotocol.org/spec/#41-shape) and the pinned primary [sdk-js/src/core/schemas.ts](https://github.com/inamprotocol/inam-protocol/blob/7d613cae0b509b84da2ca069605e94849e05e3ef/sdk-js/src/core/schemas.ts) and [receiptContent.ts](https://github.com/inamprotocol/inam-protocol/blob/7d613cae0b509b84da2ca069605e94849e05e3ef/sdk-js/src/core/receiptContent.ts). No chain queries or settlement verification are performed.
